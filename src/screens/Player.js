@@ -1,4 +1,4 @@
-import { Component, useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
+import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import { Keyboard, BackHandler, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -96,6 +96,19 @@ function Ready() {
   const ids = useMemo(() => (flow ? albums : rows).map(item => item.id), [flow, albums, rows]);
   const count = ids.length;
   const positions = useMemo(() => new Map(ids.map((key, i) => [key, i])), [ids]);
+  const screenKey = stack.length + '-' + page + '-' + route.id;
+  const entered = useRef(null);
+  // Snapshot the current ID once per push/pop. Neither playback nor a catalog
+  // refresh can reselect the track while the same screen stays open.
+  useLayoutEffect(() => {
+    if (entered.current === screenKey) return;
+    entered.current = screenKey;
+    const i = positions.get(current);
+    const row = rows[i];
+    if (row?.track && !row.action && !row.track.unavailable) {
+      dispatch({ type: 'select', index: i, count, ids });
+    }
+  }, [screenKey, positions, current, rows, count, ids]);
   const storedIndex = positions.get(route.selected) ?? -1;
   const index = storedIndex >= 0 ? storedIndex : Math.max(0, Math.min(count - 1, route.index));
   const volumeMode = adjusting && rows[index]?.action === 'wheelVolume' && settings.wheelSound;
@@ -302,7 +315,7 @@ function Ready() {
       </ScrollView>}
       {!!count && <View style={styles.body}>
         <MenuList adjusting={volumeMode} setVolume={value => configure({ wheelVolume: value })}
-          menuRef={menu} viewport={route.viewport} reveal={route.reveal} rows={rows} index={index} activate={activate} onOptions={options} current={playback.current}
+          menuRef={menu} viewport={route.viewport} reveal={route.reveal} rows={rows} index={index} activate={activate} onOptions={options} current={playback.current} playing={playback.playing}
           finish={finish} reduced={reduced} compact={isHome} retro={retro} />
         {isHome && featured && width >= 250 * fontScale && height >= 175 * fontScale &&
           <HomeSleeve width={width} height={height} album={featured}
@@ -328,7 +341,7 @@ function Ready() {
         </Pressable>}
         {!musicFolder?.job && !progress && count > 0 && <Text style={[styles.counter, { color: finish.muted }]}>{index + 1} / {count}</Text>}
       </LinearGradient>
-      <Animated.View key={stack.length + '-' + page + '-' + route.id} style={styles.content}
+      <Animated.View key={screenKey} style={styles.content}
         entering={reduced ? undefined : slide.duration(160).withInitialValues({
           opacity: 0.6, transform: [{ translateX: backward ? -12 : 12 }],
         })}>

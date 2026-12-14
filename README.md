@@ -79,9 +79,17 @@ Albums group by normalized album title and album artist, falling back to the tra
 
 Rewind checks image bytes for JPEG, PNG and simple static WebP, prefers front covers and shares identical images by digest. Device decoding support varies. **Settings → Rescan Metadata** can recover missing or corrupt covers without reimporting songs. Track IDs, playlist memberships, Favorites, history and manual edits stay intact. Genre remains editable as metadata.
 
+### Finding the current song
+
+When you open or return to a song list containing the current track, Rewind highlights it without changing the queue or restarting playback. The **Currently Playing** or **Paused** label stays with the track as you browse. Automatic track changes move the label while leaving your selection and scroll position alone.
+
 ### Wheel feedback
 
-**Settings → Wheel sound** is on by default and respects saved preferences. A locally synthesized click follows each selection or adjustment step, including volume, seeking and lyric timing. A short queue limits bursts during rapid rotation. Installed Android builds preload the sound into a single native SoundPool stream without requesting audio focus. Expo Go and iOS use a reusable Expo Audio effect. Rebuild Android to include the native module.
+**Settings → Wheel sound** turns mechanical clicks on or off. Each wheel button press or recognized hold clicks once. Rotation clicks on selection and adjustment steps. Tapping or scrolling inside the display stays silent.
+
+Drag **Wheel sound volume** or highlight it, press center and turn the wheel in 5% steps. Press center or MENU to finish. Rewind remembers the level independently of music volume. The logarithmic slider runs from −20 dB at 0% to the original click gain at 100%. Use Off for silence.
+
+Installed Android builds use a single preloaded SoundPool stream with media audio attributes and no audio focus request. Expo Go and iOS reuse an Expo Audio effect. Rebuild Android to include native changes.
 
 ### Playback and background audio
 
@@ -126,4 +134,4 @@ The [tests](tests) generate synthetic tags and media data. They exercise wheel m
 
 A separate live integration check ran the application service on Node with SQLite. LRCLIB returned synchronized timelines for “Yellow” by Coldplay (49 cues) and “I Want to Live” by Borislav Slavov (47 cues). Both were reused with connectivity simulated as unavailable. A synthetic unknown track returned HTTP 404 and fell back to a synthetic embedded cue. No live response bodies are included in the tests.
 
-Earlier Android builds have been tested on physical devices. The latest native wheel sound, cover recovery on affected devices and live lookup on a phone still need installed-build checks. Test long lists across automatic track changes, downloaded files in airplane mode, folder access after restart, headset controls, interruptions and paused restoration. iOS hardware behavior remains unverified.
+Earlier Android builds have been tested on physical devices. The updated Android click volume and mute behavior, cover recovery on affected devices and live lookup on a phone still need installed-build checks. Test long lists across automatic track changes, downloaded files in airplane mode, folder access after restart, headset controls, interruptions and paused restoration. iOS hardware behavior remains unverified.

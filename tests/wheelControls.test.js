@@ -23,15 +23,19 @@ const rotate = steps => act(async () => mockWheel.onStep(steps));
 
 function setup() {
   const catalog = buildCatalog(['A', 'B', 'C'].map(id => ({ id, artist: 'Artist', album: 'Album', title: 'Song ' + id })));
-  const playback = { current: 'C', order: ['B', 'C'], playing: true };
-  const engine = { getState: () => playback, subscribe: () => () => {}, toggle: jest.fn(), skip: jest.fn(), select: jest.fn() };
+  let playback = { current: 'C', order: ['B', 'C'], playing: true };
+  const listeners = new Set();
+  const engine = { getState: () => playback, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, toggle: jest.fn(), skip: jest.fn(), select: jest.fn() };
   const playClick = jest.fn();
   useLibrary.mockImplementation(function useSession() {
     const [settings, set] = useState({ welcomed: true, theme: 'Silver', wheelSound: true, wheelVolume: 100 });
     return { session: { settings, catalog, engine, lists: [{ id: 1, name: 'Favorites', ids: ['B'] }] },
       playClick, configure: patch => set(prev => ({ ...prev, ...patch })) };
   });
-  return { engine, playClick };
+  return { engine, playClick, update: patch => act(async () => {
+    playback = { ...playback, ...patch };
+    listeners.forEach(fn => fn());
+  }) };
 }
 
 test('wheel keys and holds click once each while display actions stay silent', async () => {
@@ -68,4 +72,34 @@ test('slider touch is silent and wheel adjustment previews the new gain without 
   await key('Finish wheel volume');
   await tap('Wheel sound');
   expect(screen.getByRole('adjustable', { name: 'Wheel sound volume', disabled: true })).toBeOnTheScreen();
+});
+
+test('entry selects the current ID once, progression moves only the label, return follows the paused song', async () => {
+  const { engine, update } = setup();
+  await render(<App />);
+  const selected = name => screen.getByRole('button', { name, selected: true });
+  await tap('Music');
+  await tap('All Songs');
+  expect(selected('Song C')).toBeOnTheScreen();
+  await rotate(-2);
+  expect(selected('Song A')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Song C', value: { text: 'Currently Playing' } })).toBeOnTheScreen();
+  await update({ current: 'B', playing: false });
+  expect(selected('Song A')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Song B', value: { text: 'Paused' } })).toBeOnTheScreen();
+  await tap('Back');
+  await tap('All Songs');
+  expect(selected('Song B')).toBeOnTheScreen();
+  await key('Menu', 'longpress');
+  await tap('Playlists');
+  await tap('Favorites');
+  expect(selected('Song B')).toBeOnTheScreen();
+  await update({ current: 'C', playing: true });
+  await tap('Back');
+  await tap('Favorites');
+  expect(selected('Song B')).toBeOnTheScreen();
+  expect(screen.queryByText('Currently Playing')).toBeNull();
+  expect(screen.queryByText('Paused')).toBeNull();
+  expect(engine.select).not.toHaveBeenCalled();
+  expect(engine.getState().order).toEqual(['B', 'C']);
 });

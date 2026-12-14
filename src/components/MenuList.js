@@ -16,9 +16,10 @@ export function menuRowHeight(height, count, minHeight, fillMenu) {
   return Math.max(minHeight, height / Math.min(visible, count));
 }
 
-export default function MenuList({ adjusting, setVolume, menuRef, viewport, reveal, rows, index, finish, activate, reduced, compact, retro, onOptions, current }) {
+export default function MenuList({ adjusting, setVolume, menuRef, viewport, reveal, rows, index, finish, activate, reduced, compact, retro, onOptions, current, playing }) {
   const ref = useRef(null);
   const offset = useRef(0);
+  const [contentHeight, setContentHeight] = useState(0);
   const [height, setHeight] = useState(0);
   const { fontScale } = useWindowDimensions();
   const minHeight = Math.max(44, Math.ceil(fontScale * ((rows[0]?.album || rows[0]?.subtitle) ? 34 : 25) + 7));
@@ -56,12 +57,20 @@ export default function MenuList({ adjusting, setVolume, menuRef, viewport, reve
   useLayoutEffect(() => {
     if (!height) return;
     const prev = last.current;
+    // Android clamps an early command against the pre-layout 44 pt rows.
+    // Wait for enough scrollable content before consuming the entry reveal.
+    if (!prev && !manual.current && (index || viewport) &&
+        contentHeight + 1 < rows.length * rowHeight) return;
     last.current = { reveal, rows, rowHeight };
     const wheel = prev && prev.reveal !== reveal;
     let next = offset.current;
+    if (!prev && manual.current) return;
     if (!prev || wheel) {
       const top = !prev && viewport ? rows.findIndex(r => r.id === viewport.id) : -1;
-      next = top >= 0 ? (top + viewport.fraction) * rowHeight : revealOffset(index, height, rowHeight, next);
+      if (top >= 0) next = (top + viewport.fraction) * rowHeight;
+      if (top < 0 || (rows[index]?.track && rows[index].id === current && !rows[index].action)) {
+        next = revealOffset(index, height, rowHeight, next);
+      }
     } else if (prev.rows !== rows && !moving.current && next > 0) {
       const top = Math.floor(next / prev.rowHeight);
       const anchor = prev.rows[top]?.id;
@@ -75,18 +84,20 @@ export default function MenuList({ adjusting, setVolume, menuRef, viewport, reve
       ref.current?.scrollToOffset({ offset: next, animated: !!wheel && !reduced });
       offset.current = next;
     }
-  }, [height, rowHeight, index, reduced, reveal, rows, viewport]);
+  }, [height, rowHeight, index, reduced, reveal, rows, viewport, current, contentHeight]);
 
   const renderRow = useCallback(({ item, index: i }) => {
     if (item.action === 'wheelVolume') return <WheelVolume row={item} height={rowHeight}
       active={index === i} adjusting={adjusting} finish={finish}
       select={() => callbacks.current.activate(i)} change={value => callbacks.current.setVolume(value)} />;
-    return <MenuRow row={item} i={i} active={index === i} playing={item.id === current}
+    return <MenuRow row={item} i={i} active={index === i} status={item.id === current && item.track && !item.action
+        ? (playing ? 'Currently Playing' : 'Paused') : null}
       callbacks={callbacks} finish={finish} retro={retro} rowHeight={rowHeight} />;
-  }, [adjusting, index, current, finish, retro, rowHeight]);
+  }, [adjusting, index, current, playing, finish, retro, rowHeight]);
   const layout = useCallback((_, i) => ({ index: i, length: rowHeight, offset: i * rowHeight }), [rowHeight]);
   return <FlatList testID="menu-list" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
     ref={ref} style={styles.list} onLayout={event => setHeight(event.nativeEvent.layout.height)}
+    onContentSizeChange={(_, size) => { if (!last.current) setContentHeight(size); }}
     keyboardShouldPersistTaps="handled" data={rows} keyExtractor={rowKey} windowSize={5}
     getItemLayout={layout} scrollEventThrottle={32}
     onScrollBeginDrag={() => { manual.current = moving.current = true; }}
@@ -98,11 +109,11 @@ export default function MenuList({ adjusting, setVolume, menuRef, viewport, reve
 }
 
 const rowKey = item => item.id;
-const MenuRow = memo(function MenuRow({ row, i, active, playing, finish, callbacks, retro, rowHeight }) {
+const MenuRow = memo(function MenuRow({ row, i, active, status, finish, callbacks, retro, rowHeight }) {
   const color = active ? finish.inverse : finish.ink;
   return <Pressable key={row.id} accessibilityRole={row.action === 'theme' ? 'radio' : row.action === 'membership' ? 'checkbox' : 'button'} accessibilityLabel={row.title} accessibilityHint={row.track ? row.track.artist + '. Hold for track options.' : row.album?.artist}
     accessibilityState={{ selected: active, disabled: !!row.disabled, checked: row.checked }}
-    accessibilityValue={row.detail ? { text: row.detail } : undefined} disabled={row.disabled}
+    accessibilityValue={status || row.detail ? { text: [row.detail, status].filter(Boolean).join(', ') } : undefined} disabled={row.disabled}
     accessibilityActions={row.track ? [{ name: 'options', label: 'Track options' }] : undefined}
     onAccessibilityAction={row.track ? e => {
       if (e.nativeEvent.actionName === 'options') callbacks.current.onOptions(i);
@@ -120,7 +131,11 @@ const MenuRow = memo(function MenuRow({ row, i, active, playing, finish, callbac
       </Text>}
     </View>
     {row.detail && <Text style={{ color: active ? color : finish.muted, fontSize: 13 }}>{row.detail}</Text>}
-    {row.track && playing && <Text style={{ color }}>♪</Text>}
+    {status && <>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ maxWidth: '43%', color: active ? color : finish.muted,
+        fontSize: 10, fontWeight: '600' }}>{status}</Text>
+      <Text style={{ color }}>♪</Text>
+    </>}
     {row.checked && <Text style={{ color, fontWeight: '700' }}>✓</Text>}
     {row.destination && <View testID="category-arrow" style={[styles.chevron, { borderColor: active ? color : finish.muted }]} />}
     {row.track && !row.action && !row.track.unavailable &&
@@ -131,7 +146,7 @@ const MenuRow = memo(function MenuRow({ row, i, active, playing, finish, callbac
 const styles = StyleSheet.create({
   list: { flex: 1 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 11, gap: 7 },
-  copy: { flex: 1 },
+  copy: { flex: 1, minWidth: 0 },
   label: { fontWeight: '600', fontSize: 15, letterSpacing: -0.25 },
   play: { width: 0, height: 0, borderLeftWidth: 8, borderTopWidth: 5, borderBottomWidth: 5,
     borderTopColor: 'transparent', borderBottomColor: 'transparent' },

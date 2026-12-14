@@ -85,10 +85,33 @@ test('an idle list preserves its visible anchor on insertion and return', async 
   try {
     const view = await render(<MenuList {...props} />);
     await fireEvent(screen.getByTestId('menu-list'), 'layout', { nativeEvent: { layout: { width: 320, height: 220 } } });
+    await fireEvent(screen.getByTestId('menu-list'), 'contentSizeChange', 320, 150000);
     expect(menuRef.current.snapshot().id).toBe('400');
     const inserted = [{ ...songs[0], id: 'new' }, ...songs];
     await view.rerender(<MenuList {...props} rows={inserted} index={1} />);
     expect(menuRef.current.snapshot().id).toBe('400');
     expect(spy).toHaveBeenCalledTimes(2);
+  } finally { spy.mockRestore(); }
+});
+
+test('deep entry reveals the selected song once and a drag cancels pending initial positioning', async () => {
+  const spy = jest.spyOn(FlatList.prototype, 'scrollToOffset').mockImplementation(() => {});
+  const props = { ...options, menuRef: createRef(), rows: songs, index: 1800, current: '1800' };
+  const layout = { nativeEvent: { layout: { width: 320, height: 220 } } };
+  try {
+    const view = await render(<MenuList {...props} />);
+    await fireEvent(screen.getByTestId('menu-list'), 'layout', layout);
+    await fireEvent(screen.getByTestId('menu-list'), 'contentSizeChange', 320, 88000);
+    expect(spy).not.toHaveBeenCalled();
+    await fireEvent(screen.getByTestId('menu-list'), 'contentSizeChange', 320, 150000);
+    expect(spy).toHaveBeenCalledWith({ offset: expect.any(Number), animated: false });
+    expect(Number(props.menuRef.current.snapshot().id)).toBeGreaterThanOrEqual(1795);
+    expect(props.menuRef.current.wheelStart()).toBe(1800);
+    await view.rerender(<MenuList {...props} playing current="1801" />);
+    expect(spy).toHaveBeenCalledTimes(1);
+    await view.rerender(<MenuList key="new" {...props} />);
+    await fireEvent(screen.getByTestId('menu-list'), 'scrollBeginDrag', { nativeEvent: {} });
+    await fireEvent(screen.getByTestId('menu-list'), 'layout', layout);
+    expect(spy).toHaveBeenCalledTimes(1);
   } finally { spy.mockRestore(); }
 });
