@@ -27,6 +27,15 @@ export function decode(bytes, encoding = 3, little = false) {
 function imageType(data) {
   const valid = (w, h) => w > 0 && h > 0 && w <= 8192 && h <= 8192 && w * h <= 24000000;
   if (data.length < 32 || data.length > ART_LIMIT) return null;
+  if (ascii(data, 0, 4) === 'RIFF' && ascii(data, 8, 4) === 'WEBP' &&
+      u32(data, 4, true) + 8 === data.length && u32(data, 16, true) <= data.length - 20) {
+    const codec = ascii(data, 12, 4);
+    if (codec === 'VP8 ' && ascii(data, 23, 3) === '\x9d\x01*' &&
+        valid(u32(data, 26, true) & 16383, (u32(data, 26, true) >>> 16) & 16383)) return 'webp';
+    const dimensions = u32(data, 21, true);
+    if (codec === 'VP8L' && data[20] === 47 &&
+        valid((dimensions & 16383) + 1, ((dimensions >>> 14) & 16383) + 1)) return 'webp';
+  }
   if (u32(data, 0) === 0x89504e47 && u32(data, 4) === 0x0d0a1a0a &&
     ascii(data, 12, 4) === 'IHDR' && ascii(data, data.length - 8, 4) === 'IEND' &&
     valid(u32(data, 16), u32(data, 20))) return 'png';
@@ -34,6 +43,7 @@ function imageType(data) {
   const word = i => data[i] * 256 + data[i + 1];
   let i = 2;
   for (let count = 0; count < 512 && i + 9 < data.length && data[i++] === 255; count++) {
+    while (data[i] === 255) i++;
     const code = data[i++];
     const length = word(i);
     if (length < 2 || i + length > data.length) break;
@@ -82,6 +92,10 @@ export function accumulator() {
   }
   function picture(type, bytes) {
     if (art && (art.type === 3 || type !== 3)) return;
+    // Some taggers pad the encoded image inside the frame itself.
+    let end = bytes.length;
+    while (end && bytes[end - 1] === 0 && end > bytes.length - 4096) end--;
+    if (end < bytes.length && (bytes[0] === 255 || bytes[0] === 137)) bytes = bytes.subarray(0, end);
     const ext = imageType(bytes);
     if (ext) art = { type, bytes, ext };
     else warn('Invalid or unsupported picture');

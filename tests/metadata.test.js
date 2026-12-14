@@ -115,3 +115,51 @@ test('timestamps in a nonstandard FLAC comment are captured without treating pla
   const result = await inspect(flac(['COMMENT=No timing', 'CUSTOM WORDS=[00:02.07]Example']));
   expect(result.lyrics).toEqual([{ source: 'CUSTOM WORDS', kind: 'lrc', text: '[00:02.07]Example' }]);
 });
+
+test('legacy ID3v2.2 PIC and title survive provider short reads', async () => {
+  const pic = bytes(0, 'JPG', 3, 0, png);
+  const frames = bytes('TT2', 0, 0, 3, 0, 'Hi', 'PIC', number(pic.length).subarray(1), pic);
+  const song = bytes('ID3', 2, 0, 0, number(frames.length, true), frames, mp3(3, []).subarray(10));
+  const result = await extractMetadata({
+    readBytes(n) { return song.subarray(this.offset, this.offset + Math.min(n, 31)); },
+  }, song.length);
+  expect(result.art).toMatchObject({ type: 3, ext: 'png' });
+  expect(result.fields.title).toBe('Hi');
+});
+
+test('APIC with missing MIME, extended header, grouping and padding', async () => {
+  const song = mp3(4, [['APIC', bytes(1, 0, 0, 3, 0, png, 0, 0), 64]]);
+  const size = id3Length(song) - 10;
+  const extended = bytes('ID3', 4, 0, 64, number(size + 6, true), number(6, true), 1, 0, song.subarray(10));
+  expect((await inspect(extended)).art.bytes.length).toBe(png.length);
+});
+
+test('base64 Vorbis artwork supports legacy fields and front pictures above the text limit', async () => {
+  const block = bytes(number(3), number(0), number(220000), Buffer.alloc(220000), Buffer.alloc(16), number(png.length), png);
+  const legacy = 'coverart=' + png.toString('base64');
+  const corrupt = bytes(1, 2);
+  expect((await inspect(flac([legacy], corrupt))).art.ext).toBe('png');
+  const song = flac(['METADATA_BLOCK_PICTURE=!', legacy,
+    'METADATA_BLOCK_PICTURE=' + block.toString('base64'), 'TITLE=After'], corrupt);
+  const result = await inspect(song);
+  expect(result.art).toMatchObject({ type: 3, ext: 'png' });
+  expect(result.fields.title).toBe('After');
+});
+
+test('M4A skips mdat and finds valid covr data after a broken candidate', async () => {
+  const atom = (name, data) => bytes(number(data.length + 8), name, data);
+  const cover = atom('covr', bytes(atom('data', Buffer.alloc(10)), atom('data', bytes(Buffer.alloc(8), png))));
+  const movie = atom('moov', atom('udta', atom('meta', bytes(number(0), atom('ilst', cover)))));
+  const data = bytes(atom('ftyp', bytes('M4A ', number(0))), atom('mdat', Buffer.alloc(90000)), movie);
+  const reads = [];
+  expect((await inspect(data, reads)).art.ext).toBe('png');
+  expect(Math.max(...reads)).toBeLessThanOrEqual(8192);
+  expect((await inspect(data.subarray(0, -4))).art).toBeUndefined();
+});
+
+test('padded JPEG and static lossless WebP are identified from bytes', async () => {
+  const jpeg = bytes(255, 216, 255, 255, 192, 0, 8, 8, 0, 1, 0, 1, 1, Buffer.alloc(20), 255, 217, 0);
+  expect((await inspect(flac([], jpeg))).art.ext).toBe('jpg');
+  const webp = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
+  expect((await inspect(flac([], webp))).art.ext).toBe('webp');
+});

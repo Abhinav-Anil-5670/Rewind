@@ -171,7 +171,14 @@ test('rescan repairs stored copies, persists edits and lyrics and retains a shar
     // Existing visible columns can be stale. Rescan reads only the private copy.
     fs.unlinkSync(root + '/a.flac');
     sqlite.prepare("UPDATE tracks SET artist='Unknown Artist', album='Unknown Album' WHERE id=?").run(first.id);
+    const coverPath = root + '/rewind-v1/' + first.artwork;
+    const original = fs.readFileSync(coverPath);
+    fs.writeFileSync(coverPath, 'broken');
+    await rescanOne(first, db);
+    expect(fs.readFileSync(coverPath)).toEqual(original);
+    fs.unlinkSync(coverPath);
     const repaired = await rescanOne(first, db);
+    expect(fs.readFileSync(coverPath)).toEqual(original);
     expect(repaired.track).toMatchObject({ id: first.id, title: 'My title', artist: 'Artist',
       genre: 'Private', album: 'Record', listened: 3.25, duration: 123 });
     sqlite.close();

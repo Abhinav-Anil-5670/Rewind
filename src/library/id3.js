@@ -36,6 +36,10 @@ function terminator(data, start, encoding) {
 function frame(tags, name, data, frameSeconds) {
   const enc = data[0];
   if (enc > 3) return tags.warn('Unsupported ID3 encoding');
+  if (name === 'PIC') {
+    const description = terminator(data, 5, enc);
+    return tags.picture(data[4], data.subarray(description.next));
+  }
   if (name === 'APIC') {
     const mime = terminator(data, 1, 0);
     const description = terminator(data, mime.next + 1, enc);
@@ -71,7 +75,12 @@ function frame(tags, name, data, frameSeconds) {
 
 export async function readId3(head, read, tags, frameSeconds) {
   const version = head[3];
-  if (![3, 4].includes(version)) return tags.warn('Unsupported ID3 version');
+  if (![2, 3, 4].includes(version)) return tags.warn('Unsupported ID3 version');
+  const v2 = version === 2;
+  if (v2 && (head[5] & 64)) return tags.warn('Compressed ID3 tag');
+  const aliases = { TT2: 'TIT2', TP1: 'TPE1', TP2: 'TPE2', TAL: 'TALB', TCO: 'TCON',
+    TRK: 'TRCK', TPA: 'TPOS', TYE: 'TYER', ULT: 'USLT', SLT: 'SYLT', TXX: 'TXXX' };
+  const headerSize = v2 ? 6 : 10;
   const v4 = version === 4;
   const size = (data, offset) => v4 ? syncSize(data, offset) : u32(data, offset);
   let end = 10 + syncSize(head, 6);
@@ -89,19 +98,20 @@ export async function readId3(head, read, tags, frameSeconds) {
     if (length < 4 || pos + length > end) return tags.warn('Invalid extended ID3 header');
     pos += length + (v4 ? 0 : 4);
   }
-  for (let count = 0; pos + 10 <= end && count < 1024; count++) {
-    const header = await read(pos, 10);
+  for (let count = 0; pos + headerSize <= end && count < 1024; count++) {
+    const header = await read(pos, headerSize);
     if (!header[0]) break;
-    const name = ascii(header, 0, 4);
-    const length = size(header, 4);
-    const flags = header[9];
-    pos += 10;
-    if (length < 0 || pos + length > end || !/^[A-Z0-9]{4}$/.test(name)) return tags.warn('Invalid ID3 frame');
+    const raw = ascii(header, 0, v2 ? 3 : 4);
+    const name = v2 ? aliases[raw] ?? raw : raw;
+    const length = v2 ? header[3] * 65536 + header[4] * 256 + header[5] : size(header, 4);
+    const flags = v2 ? 0 : header[9];
+    pos += headerSize;
+    if (length < 0 || pos + length > end || !/^[A-Z0-9]+$/.test(raw)) return tags.warn('Invalid ID3 frame');
     const at = pos;
     pos += length;
-    if (!length || !(name.startsWith('T') || ['USLT', 'SYLT', 'APIC'].includes(name))) continue;
+    if (!length || !(name.startsWith('T') || ['USLT', 'SYLT', 'APIC', 'PIC'].includes(name))) continue;
     if (flags & (v4 ? 12 : 192)) { tags.warn('Encrypted or compressed frame'); continue; }
-    if (length > (name === 'APIC' ? ART_LIMIT + 1024 : TEXT_LIMIT)) {
+    if (length > (['PIC', 'APIC'].includes(name) ? ART_LIMIT + 1024 : TEXT_LIMIT)) {
       tags.warn('Oversized ' + name);
       continue;
     }

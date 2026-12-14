@@ -1,5 +1,25 @@
 import { ART_LIMIT, TEXT_LIMIT, decode, u32 } from './metadata.js';
 
+// Decode directly from ASCII bytes without allocating a second large string.
+function fromBase64(input) {
+  const out = new Uint8Array(Math.floor(input.length * 3 / 4));
+  let value = 0, bits = 0, n = 0;
+  for (const c of input) {
+    if (c === 61) break;
+    if (c === 10 || c === 13 || c === 32) continue;
+    const digit = c >= 65 && c <= 90 ? c - 65 : c >= 97 && c <= 122 ? c - 71 :
+      c >= 48 && c <= 57 ? c + 4 : c === 43 ? 62 : c === 47 ? 63 : -1;
+    if (digit < 0) throw new Error('Invalid picture encoding');
+    value = (value << 6) | digit;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out[n++] = value >>> bits;
+    }
+  }
+  return out.subarray(0, n);
+}
+
 async function comments(read, start, end, tags) {
   let pos = start;
   async function length() {
@@ -14,13 +34,23 @@ async function comments(read, start, end, tags) {
   for (let i = 0; i < Math.min(count, 1024); i++) {
     const size = await length();
     if (pos + size > end) throw new Error('Invalid comment length');
-    if (size <= TEXT_LIMIT) {
-      const bytes = await read(pos, size);
-      const split = bytes.indexOf(61);
-      if (split > 0 && split <= 64) {
-        tags.put(decode(bytes.subarray(0, split)), decode(bytes.subarray(split + 1)));
-      }
-    } else tags.warn('Oversized Vorbis comment');
+    const prefix = await read(pos, Math.min(65, size));
+    const split = prefix.indexOf(61);
+    if (split > 0) {
+      const key = decode(prefix.subarray(0, split));
+      const field = key.toUpperCase();
+      if (field === 'METADATA_BLOCK_PICTURE' || field === 'COVERART') {
+        if (size > (ART_LIMIT + 4096) * 4 / 3) tags.warn('Oversized Vorbis picture');
+        else if (tags.art?.type !== 3) {
+          try {
+            const image = fromBase64(await read(pos + split + 1, size - split - 1));
+            if (field === 'COVERART') tags.picture(0, image);
+            else picture(image, tags);
+          } catch { tags.warn('Invalid Vorbis picture'); }
+        }
+      } else if (size <= TEXT_LIMIT) tags.put(key, decode(await read(pos + split + 1, size - split - 1)));
+      else tags.warn('Oversized Vorbis comment');
+    }
     pos += size;
   }
 }

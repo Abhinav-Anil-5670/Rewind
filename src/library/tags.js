@@ -1,3 +1,4 @@
+import { readMp4Cover } from './mp4.js';
 import { accumulator, ascii, normalized, u32 } from './metadata.js';
 import { id3Length, readId3 } from './id3.js';
 import { readFlac } from './flac.js';
@@ -88,8 +89,21 @@ function reader(handle, size) {
     if (amount > budget) throw new Error('Metadata read limit');
     budget -= amount;
     handle.offset = offset;
-    const bytes = await handle.readBytes(amount);
-    if (bytes.length < length) throw new Error('Short read');
+    let bytes = await handle.readBytes(amount);
+    if (bytes.length < length) {
+      // Providers can satisfy a single request with several short reads.
+      const buffer = new Uint8Array(length);
+      buffer.set(bytes);
+      for (let n = bytes.length, parts = 0; n < length;) {
+        if (++parts > 2048) throw new Error('Fragmented metadata');
+        handle.offset = offset + n;
+        const chunk = await handle.readBytes(length - n);
+        if (!chunk.length) throw new Error('Short read');
+        buffer.set(chunk, n);
+        n += chunk.length;
+      }
+      bytes = buffer;
+    }
     if (amount <= 8192) { cache = bytes; start = offset; }
     return bytes.subarray(0, length);
   };
@@ -107,6 +121,7 @@ export async function extractMetadata(handle, size) {
   const timing = format === 'mp3' ? mp3Timing(audio, size - offset) : {};
   try {
     if (offset) await readId3(head, read, tags, timing.frameSeconds);
+    if (format === 'm4a') await readMp4Cover(read, offset, size, tags);
     if (format === 'flac') timing.seconds = await readFlac(read, offset, size, tags);
   } catch { tags.warn('Unreadable or oversized tags'); }
   const fields = normalized(tags, timing.seconds);

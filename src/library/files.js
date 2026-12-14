@@ -19,15 +19,19 @@ export function available(track) {
   } catch { return false; }
 }
 
+const coverName = name => owned.test(name) && /\.(jpg|png|webp)$/.test(name);
+
 export function resolve(track) {
   if (!track.externalUri && !localFile(track.filename).exists) track = { ...track, unavailable: 1 };
-  const cover = track.artwork && localFile(track.artwork).exists ? { uri: localFile(track.artwork).uri } : null;
-  return { ...track, uri: track.externalUri || localFile(track.filename).uri, cover, artSize: cover ? localFile(track.artwork).size : 0 };
+  const image = coverName(track.artwork) ? localFile(track.artwork) : null;
+  const artSize = image?.exists ? image.size : 0;
+  const cover = artSize ? { uri: image.uri } : null;
+  return { ...track, uri: track.externalUri || localFile(track.filename).uri, cover, artSize };
 }
 
 export async function cleanFiles(track, db) {
   const shared = track.artwork && await db.artworkUsed(track.artwork);
-  for (const name of [!track.externalUri && track.filename, !shared && track.artwork]) {
+  for (const name of [!track.externalUri && track.filename, !shared && coverName(track.artwork) && track.artwork]) {
     if (name && localFile(name).exists) localFile(name).delete();
   }
 }
@@ -121,7 +125,7 @@ export const rescanOne = (track, db) => serialized(async () => {
   }
   const result = await inspect(file);
   if (!result.format) return { error: 'Unreadable audio. Check the original.' };
-  if (!['mp3', 'flac'].includes(result.format)) return { skipped: true };
+  if (!['mp3', 'flac', 'm4a'].includes(result.format)) return { skipped: true };
   const created = [];
   let saved;
   try {
