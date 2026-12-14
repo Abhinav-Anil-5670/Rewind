@@ -5,6 +5,18 @@ import { useLibrary } from '../src/store/useLibrary';
 import { buildCatalog } from '../src/library/catalog';
 import App from '../App';
 
+let mockSlider;
+jest.mock('react-native-gesture-handler', () => {
+  const gestures = jest.requireActual('react-native-gesture-handler');
+  return {
+    ...gestures,
+    usePanGesture(config) {
+      if (config.failOffsetY && config.disableReanimated) mockSlider = config;
+      return gestures.usePanGesture(config);
+    },
+  };
+});
+
 let mockWheel;
 jest.mock('../src/components/ClickWheel', () => {
   const Wheel = jest.requireActual('../src/components/ClickWheel').default;
@@ -57,20 +69,34 @@ test('wheel keys and holds click once each while display actions stay silent', a
 });
 
 test('slider touch is silent and wheel adjustment previews the new gain without changing playback', async () => {
-  const { playClick } = setup();
+  const { playClick, update } = setup();
   await render(<App />);
   await tap('Settings');
   const slider = screen.getByTestId('wheel-slider');
   await fireEvent(slider, 'layout', { nativeEvent: { layout: { width: 212 } } });
-  await fireEvent(slider, 'responderRelease', { nativeEvent: { locationX: 106 } });
-  expect(screen.getByText('50%')).toBeOnTheScreen();
+  expect(screen.getByText('100%')).toBeOnTheScreen();
+  for (const percent of [30, 70]) {
+    await act(async () => mockSlider.onActivate({ x: 110 }));
+    await act(async () => mockSlider.onUpdate({ x: 6 + 2 * percent }));
+    await update({ playing: percent === 70 });
+    expect(screen.getByText(percent + '%')).toBeOnTheScreen();
+    await act(async () => mockSlider.onDeactivate({ canceled: false, x: 6 + 2 * percent }));
+    await update({ playing: false });
+    expect(screen.getByText(percent + '%')).toBeOnTheScreen();
+  }
+  await act(async () => mockSlider.onActivate({ x: 140 }));
+  await act(async () => mockSlider.onDeactivate({ canceled: true, x: 206 }));
+  expect(screen.getByText('67%')).toBeOnTheScreen();
+  await act(async () => mockSlider.onActivate({ x: 144 }));
+  await act(async () => mockSlider.onDeactivate({ canceled: false, x: 146 }));
   await fireEvent.press(screen.getByText('Wheel sound volume'));
   expect(playClick).not.toHaveBeenCalled();
   await rotate(-2);
-  expect(playClick).toHaveBeenCalledWith(2, 40);
-  expect(screen.getByText('‹ 40% ›')).toBeOnTheScreen();
+  expect(playClick).toHaveBeenCalledWith(2, 60);
+  expect(screen.getByText('‹ 60% ›')).toBeOnTheScreen();
   await key('Finish wheel volume');
   await tap('Wheel sound');
+  expect(mockSlider.enabled).toBe(false);
   expect(screen.getByRole('adjustable', { name: 'Wheel sound volume', disabled: true })).toBeOnTheScreen();
 });
 

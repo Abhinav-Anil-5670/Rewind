@@ -82,10 +82,10 @@ export function useLibrary() {
     setAttempt(value => value + 1);
   }, []);
 
-  function configure(patch) {
+  function configure(patch, persist = true) {
     const settings = { ...session.settings, ...patch };
     setSession(previous => ({ ...previous, settings }));
-    session.db.save('settings', settings).catch(() => message('Could not save preferences. Check available storage.'));
+    if (persist) session.db.save('settings', settings).catch(() => message('Could not save preferences. Check available storage.'));
   }
 
   function replaceCatalog(tracks) {

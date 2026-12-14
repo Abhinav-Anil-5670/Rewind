@@ -70,11 +70,15 @@ test('wheel volume defaults to full and persists independently of the switch', a
   openDatabaseAsync.mockResolvedValue({ ...adapter(sql), closeAsync: async () => {} });
   const first = await renderHook(() => useLibrary());
   await waitFor(() => expect(first.result.current.session?.settings.wheelVolume).toBe(100));
-  await act(async () => first.result.current.configure({ wheelVolume: 35, wheelSound: false }));
-  expect(await first.result.current.session.db.read('settings')).toMatchObject({ wheelVolume: 35, wheelSound: false });
+  await act(async () => first.result.current.configure({ wheelVolume: 30 }, false));
+  expect(first.result.current.session.settings.wheelVolume).toBe(30);
+  expect(await first.result.current.session.db.read('settings')).toBeFalsy();
+  await act(async () => first.result.current.configure({ wheelVolume: 30 }));
+  await act(async () => first.result.current.configure({ wheelVolume: 70, wheelSound: false }));
+  expect(await first.result.current.session.db.read('settings')).toMatchObject({ wheelVolume: 70, wheelSound: false });
   await first.unmount();
   const second = await renderHook(() => useLibrary());
-  await waitFor(() => expect(second.result.current.session?.settings).toMatchObject({ wheelVolume: 35, wheelSound: false }));
+  await waitFor(() => expect(second.result.current.session?.settings).toMatchObject({ wheelVolume: 70, wheelSound: false }));
   await second.unmount();
   sql.close();
 });

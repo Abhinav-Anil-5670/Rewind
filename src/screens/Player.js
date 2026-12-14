@@ -314,7 +314,7 @@ function Ready() {
         <Text style={[styles.welcome, { color }]}>{folderHelp} Originals stay untouched.</Text>
       </ScrollView>}
       {!!count && <View style={styles.body}>
-        <MenuList adjusting={volumeMode} setVolume={value => configure({ wheelVolume: value })}
+        <MenuList adjusting={volumeMode} setVolume={(value, persist) => configure({ wheelVolume: value }, persist)}
           menuRef={menu} viewport={route.viewport} reveal={route.reveal} rows={rows} index={index} activate={activate} onOptions={options} current={playback.current} playing={playback.playing}
           finish={finish} reduced={reduced} compact={isHome} retro={retro} />
         {isHome && featured && width >= 250 * fontScale && height >= 175 * fontScale &&

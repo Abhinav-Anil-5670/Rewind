@@ -89,7 +89,7 @@ export default function MenuList({ adjusting, setVolume, menuRef, viewport, reve
   const renderRow = useCallback(({ item, index: i }) => {
     if (item.action === 'wheelVolume') return <WheelVolume row={item} height={rowHeight}
       active={index === i} adjusting={adjusting} finish={finish}
-      select={() => callbacks.current.activate(i)} change={value => callbacks.current.setVolume(value)} />;
+      select={() => callbacks.current.activate(i)} change={(value, persist) => callbacks.current.setVolume(value, persist)} />;
     return <MenuRow row={item} i={i} active={index === i} status={item.id === current && item.track && !item.action
         ? (playing ? 'Currently Playing' : 'Paused') : null}
       callbacks={callbacks} finish={finish} retro={retro} rowHeight={rowHeight} />;

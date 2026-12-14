@@ -7,6 +7,7 @@ import { clickTrain, wheelGain } from './clicks';
 export function useWheelSound(enabled, volume) {
   const gain = useRef(wheelGain(volume));
   const train = useRef(null);
+  useEffect(() => { gain.current = wheelGain(volume); }, [volume]);
   useEffect(() => {
     if (!enabled) return;
     const sample = require('../../assets/wheel-click.wav');

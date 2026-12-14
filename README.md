@@ -87,9 +87,9 @@ When you open or return to a song list containing the current track, Rewind high
 
 **Settings → Wheel sound** turns mechanical clicks on or off. Each wheel button press or recognized hold clicks once. Rotation clicks on selection and adjustment steps. Tapping or scrolling inside the display stays silent.
 
-Drag **Wheel sound volume** or highlight it, press center and turn the wheel in 5% steps. Press center or MENU to finish. Rewind remembers the level independently of music volume. The logarithmic slider runs from −20 dB at 0% to the original click gain at 100%. Use Off for silence.
+Drag **Wheel sound volume** or highlight it, press center and turn the wheel in 5% steps. Press center or MENU to finish. Dragging updates the level immediately. Rewind saves it on release and keeps it synchronized with wheel adjustments. The logarithmic slider runs from −20 dB at 0% to the original click gain at 100%. Use Off for silence.
 
-Installed Android builds use a single preloaded SoundPool stream with media audio attributes and no audio focus request. Expo Go and iOS reuse an Expo Audio effect. Rebuild Android to include native changes.
+Installed Android builds use a single preloaded SoundPool stream with sonification audio attributes and no audio focus request. On devices with separate sound effects, clicks can remain audible when media is muted. System sound settings and Do Not Disturb still apply. Expo Go and iOS reuse an Expo Audio effect. Rebuild Android to include native changes.
 
 ### Playback and background audio
 
