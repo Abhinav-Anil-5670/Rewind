@@ -22,7 +22,7 @@ class RewindClickModule : Module() {
     Function("prepare") { uri: String ->
       dispose()
       val attributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
       val sound = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(attributes).build()
