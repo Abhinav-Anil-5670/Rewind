@@ -103,18 +103,23 @@ function hydrate({ details, overrides, ...track }) {
 export async function repository(db) {
   await db.execAsync('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
   const { user_version: version } = await db.getFirstAsync('PRAGMA user_version');
-  if (version > 6) throw new Error('This library needs a newer version of Rewind.');
-  if (version < 6) await db.withTransactionAsync(async () => {
+  if (version > 7) throw new Error('This library needs a newer version of Rewind.');
+  if (version < 7) await db.withTransactionAsync(async () => {
     if (!version) await db.execAsync(schema);
     if (version < 2) await db.execAsync(collections);
     if (version < 3) await db.execAsync(cleanup);
     if (version < 4) await db.execAsync(metadataSchema);
     if (version < 5) await db.execAsync(folderSchema);
-    await db.execAsync(`CREATE TABLE lyric_settings (
+    if (version < 6) await db.execAsync(`CREATE TABLE lyric_settings (
       trackId TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
       signature TEXT, lrc TEXT, advance INTEGER NOT NULL DEFAULT 0
     );
     PRAGMA user_version = 6;`);
+    // Only LRCLIB wrote signature/lrc in v6. Keep the original offset for
+    // embedded lyrics and carry a previous online offset forward if present.
+    await db.execAsync(`ALTER TABLE lyric_settings ADD COLUMN onlineAdvance INTEGER NOT NULL DEFAULT 0;
+      UPDATE lyric_settings SET onlineAdvance=advance WHERE signature IS NOT NULL;
+      PRAGMA user_version = 7;`);
   });
 
   // Serialize reads too. The transaction and its FK pragma must use the same
@@ -174,9 +179,12 @@ export async function repository(db) {
       hydrate(row.externalUri && locatorId !== row.id ? { ...row, unavailable: 1 } : row))),
     lyricSettings: id => run(() => db.getFirstAsync('SELECT * FROM lyric_settings WHERE trackId=?', id)),
     cacheLyrics: (id, key, lrc) => execute(`INSERT INTO lyric_settings(trackId,signature,lrc) VALUES (?,?,?)
-      ON CONFLICT(trackId) DO UPDATE SET signature=excluded.signature,lrc=excluded.lrc`, id, key, lrc),
-    advanceLyrics: (id, ms) => execute(`INSERT INTO lyric_settings(trackId,advance) VALUES (?,?)
-      ON CONFLICT(trackId) DO UPDATE SET advance=excluded.advance`, id, ms),
+      ON CONFLICT(trackId) DO UPDATE SET onlineAdvance=CASE WHEN signature=excluded.signature THEN onlineAdvance ELSE 0 END,
+      signature=excluded.signature,lrc=excluded.lrc`, id, key, lrc),
+    advanceLyrics: (id, ms, source) => source === 'lrclib'
+      ? execute('UPDATE lyric_settings SET onlineAdvance=? WHERE trackId=?', ms, id)
+      : execute(`INSERT INTO lyric_settings(trackId,advance) VALUES (?,?)
+        ON CONFLICT(trackId) DO UPDATE SET advance=excluded.advance`, id, ms),
     embedded: id => run(async () => {
       const data = await db.getFirstAsync('SELECT raw,lyrics FROM embedded WHERE trackId=?', id);
       return data && { raw: parse(data.raw, {}), lyrics: parse(data.lyrics, []) };

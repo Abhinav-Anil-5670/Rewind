@@ -53,7 +53,7 @@ test('unconfigured, invalid and offline clients never send metadata', async () =
   expect(args.request).not.toHaveBeenCalled();
 });
 
-test('embedded beats SQLite cache, cache beats network, edits invalidate and delete cascades', async () => {
+test('LRCLIB cache beats embedded and network, edits invalidate and delete cascades', async () => {
   const sql = new DatabaseSync(':memory:');
   try {
     const db = await repository(adapter(sql));
@@ -62,14 +62,14 @@ test('embedded beats SQLite cache, cache beats network, edits invalidate and del
     args.db = db;
     args.readFile = async () => [];
     await db.advanceLyrics('t', 150);
-    expect(await loadLyrics(args)).toMatchObject({ status: 'ready', advance: 150 });
+    expect(await loadLyrics(args)).toMatchObject({ status: 'ready', advance: 0, source: 'lrclib' });
     const [url, options] = args.request.mock.calls[0];
     expect(url).toBe('https://lrclib.net/api/get?track_name=A%20%26%20B&artist_name=First%2C%20Second&album_name=Demo&duration=60');
     expect(options.headers['Lrclib-Client']).toContain('Rewind v');
     args.db = await repository(adapter(sql));
     expect((await loadLyrics(args)).cues[0].text).toBe('Synthetic');
     args.readFile = async () => [{ text: '[00:01]Local' }];
-    expect((await loadLyrics(args)).cues[0].text).toBe('Local');
+    expect((await loadLyrics(args)).cues[0].text).toBe('Synthetic');
     expect(args.network).toHaveBeenCalledTimes(1);
     args.readFile = async () => [];
     args.track = { ...track, album: 'Live' };
@@ -149,4 +149,47 @@ test('even a late overload response protects the shared rate limit without commi
   await expect(loadLyrics({ ...next, limit: args.limit })).rejects.toThrow('Retry later');
   expect(next.request).not.toHaveBeenCalled();
   expect(args.db.cacheLyrics).not.toHaveBeenCalled();
+});
+
+test('a live result outranks embedded text and keeps timing offsets separate', async () => {
+  const { args } = setup();
+  const sql = new DatabaseSync(':memory:');
+  try {
+    args.db = await repository(adapter(sql));
+    await args.db.add({ ...track, filename: 't.mp3', originalName: 't.mp3', size: 4, importedAt: 1, genre: 'Demo' });
+    args.readFile = async () => [{ text: '[00:00]Local' }];
+    await args.db.advanceLyrics('t', 400);
+    args.network.mockResolvedValueOnce({ isConnected: false });
+    expect(await loadLyrics(args)).toMatchObject({ source: 'embedded', advance: 400 });
+    expect(await loadLyrics(args)).toMatchObject({ source: 'lrclib', advance: 0 });
+    await args.db.advanceLyrics('t', -200, 'lrclib');
+    args.network.mockRejectedValue(new Error('offline'));
+    expect(await loadLyrics(args)).toMatchObject({ source: 'lrclib', advance: -200 });
+    expect(args.request).toHaveBeenCalledTimes(1);
+  } finally { sql.close(); }
+});
+
+test.each([404, 500, 429, 200])('embedded fallback on provider miss or failure %i', async status => {
+  const { args } = setup();
+  args.db.embedded = async () => ({ lyrics: [{ text: '[00:00]Fallback' }] });
+  args.request.mockResolvedValueOnce(response({ ...record, syncedLyrics: 'untimed' }, status));
+  expect(await loadLyrics(args)).toMatchObject({ source: 'embedded', status: 'ready' });
+  if (status === 404) {
+    expect((await loadLyrics(args)).source).toBe('embedded');
+    expect(args.request).toHaveBeenCalledTimes(1);
+    expect((await loadLyrics({ ...args, refresh: true })).source).toBe('lrclib');
+  }
+});
+
+test('schema 6 offsets survive upgrade and remain separate from new online adjustments', async () => {
+  const sql = new DatabaseSync(':memory:');
+  try {
+    sql.exec(`CREATE TABLE lyric_settings (trackId TEXT PRIMARY KEY, signature TEXT, lrc TEXT, advance INTEGER);
+      INSERT INTO lyric_settings VALUES ('local',NULL,NULL,250),('cached','known','[00:00]Test',-150);
+      PRAGMA user_version = 6;`);
+    const db = await repository(adapter(sql));
+    expect(await db.lyricSettings('local')).toMatchObject({ advance: 250, onlineAdvance: 0 });
+    expect(await db.lyricSettings('cached')).toMatchObject({ lrc: '[00:00]Test', onlineAdvance: -150 });
+    expect(sql.prepare('PRAGMA user_version').get().user_version).toBe(7);
+  } finally { sql.close(); }
 });

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { getNetworkStateAsync } from 'expo-network';
 import { readEmbedded } from '../library/files';
 import { loadLyrics } from '../lyrics/service';
+import { adjustmentSteps } from '../audio/clicks';
 import { activeLine } from '../lyrics/timing';
 import { Timeline } from './NowPlaying';
 
@@ -14,18 +15,23 @@ const messages = {
 // Keep layout measurements local. Playback ticks between boundaries never rebuild rows.
 const Lines = memo(function Lines({ cues, index, finish, reduced }) {
   const scroll = useRef(null);
+  const touching = useRef(false);
   const positions = useRef(new Map());
   const [height, setHeight] = useState(0);
   const target = Math.max(index, 0);
   const start = Math.max(0, Math.floor(target / 64) * 64 - 16);
   const center = useCallback(() => {
     const row = positions.current.get(target);
-    if (!height || !row) return;
+    if (touching.current || !height || !row) return;
     scroll.current?.scrollTo({ y: Math.max(0, row.y - Math.max(0, height - row.height) / 2), animated: !reduced });
   }, [target, height, reduced]);
   useEffect(center, [center, start]);
   return <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
-      ref={scroll} style={{ flex: 1 }}
+    ref={scroll} style={{ flex: 1 }}
+    onScrollBeginDrag={() => { touching.current = true; }}
+    onScrollEndDrag={() => { touching.current = false; }}
+    onMomentumScrollBegin={() => { touching.current = true; }}
+    onMomentumScrollEnd={() => { touching.current = false; }}
     onLayout={e => setHeight(e.nativeEvent.layout.height)}
     contentContainerStyle={{ paddingVertical: height / 2, paddingHorizontal: 5 }}>
     {cues.slice(start, start + 100).map((cue, i) => {
@@ -64,7 +70,7 @@ function LyricsPanel({ duration, track, engine, db, finish, reduced, actionRef }
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    loadLyrics({ db, track, duration, signal, network: getNetworkStateAsync, readFile: readEmbedded })
+    loadLyrics({ refresh: attempt > 0, db, track, duration, signal, network: getNetworkStateAsync, readFile: readEmbedded })
       .then(value => { if (!signal.aborted && value) setResult(value); })
       .catch(() => { if (!signal.aborted) setResult({ status: 'error' }); });
     return () => controller.abort();
@@ -77,31 +83,37 @@ function LyricsPanel({ duration, track, engine, db, finish, reduced, actionRef }
   useEffect(() => {
     if (!result.edited) return;
     let live = true;
-    db.advanceLyrics(track.id, advance).then(() => { if (live) setSaveFailed(false); })
+    db.advanceLyrics(track.id, advance, result.source).then(() => { if (live) setSaveFailed(false); })
       .catch(() => { if (live) setSaveFailed(true); });
     return () => { live = false; };
-  }, [result.edited, advance, db, track.id]);
+  }, [result.edited, result.source, advance, db, track.id]);
 
+  function refresh() {
+    setTuning(false);
+    setResult({ status: 'loading' });
+    retry(n => n + 1);
+  }
   function action() {
     if (status === 'ready') {
       setTuning(value => !value);
     } else if (status !== 'loading' && status !== 'instrumental') {
-      setResult({ status: 'loading' });
-      retry(n => n + 1);
+      refresh();
     }
   }
   useImperativeHandle(actionRef, () => ({
     select: action,
     turn: steps => {
       if (!tuning || status !== 'ready') return false;
-      adjust(steps * 100);
-      return true;
+      const count = adjustmentSteps(advance, steps, 100, -5000, 5000);
+      if (count) adjust(steps * 100);
+      return count;
     },
   }));
   return <View style={{ flex: 1, paddingHorizontal: 11 }}>
     {status === 'ready' ? <>
       <Synced {...{ engine, cues, advance, finish, reduced }} />
       <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: finish.rule }}>
+        {!tuning && result.source === 'embedded' && <TimingButton label="Retry" finish={finish} press={refresh} />}
         {tuning && <TimingButton label="Later" finish={finish} press={() => adjust(-100)} />}
         <Pressable accessibilityRole="button" accessibilityLabel={tuning ? 'Finish timing' : 'Adjust lyrics timing'}
           accessibilityValue={{ text: advance + ' milliseconds' }} onPress={action}

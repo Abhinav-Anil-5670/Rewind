@@ -2,7 +2,7 @@ import { embeddedCues, parseLrc } from './timing';
 import app from '../../app.json';
 
 const normalize = value => typeof value === 'string' ? value.normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase() : '';
-const artists = value => normalize(value).replace(/\s*(?:;|,| feat\. | ft\. )\s*/g, ';');
+const artists = value => normalize(value).replace(/\s*(?:;|,| feat\.? | ft\.? )\s*/g, ';');
 const missing = { status: 'missing' };
 export function validProject(value) {
   try {
@@ -61,7 +61,8 @@ async function lookup(track, duration, signal, request, project, defer) {
   });
   if (response.status === 404) return null;
   if ([429, 503].includes(response.status)) {
-    const seconds = Number(response.headers.get('Retry-After')) || 60;
+    const retry = response.headers.get('Retry-After');
+    const seconds = Number(retry) || (Date.parse(retry) - Date.now()) / 1000 || 60;
     defer(Math.max(1, seconds));
   }
   if (signal.aborted) return null;
@@ -71,49 +72,72 @@ async function lookup(track, duration, signal, request, project, defer) {
   return matches(data, track, duration) ? data : null;
 }
 
-// Own a single request per mounted track. A late native response may ignore abort.
+// Only confirmed misses are suppressed, scoped to the current library session.
+const misses = new WeakMap();
+
 export async function loadLyrics({ track, duration, db, readFile, network, signal, request = fetch,
-  project = process.env.EXPO_PUBLIC_LRCLIB_PROJECT_URL, limit = sharedLimit }) {
-  const metadata = await db.embedded(track.id);
-  if (signal.aborted) return;
-  const candidates = metadata ? metadata.lyrics : await readFile(track).catch(() => []);
-  if (signal.aborted) return;
-  const embedded = embeddedCues(candidates, duration);
-  const settings = await db.lyricSettings(track.id).catch(() => null);
-  const advance = settings?.advance || 0;
-  if (signal.aborted) return;
-  if (embedded.length) return { status: 'ready', cues: embedded, advance };
+  project = process.env.EXPO_PUBLIC_LRCLIB_PROJECT_URL, limit = sharedLimit, refresh = false }) {
   const key = signature(track, duration);
-  const cached = settings?.signature === key ? parseLrc(settings.lrc, duration) : [];
-  if (cached.length) return { status: 'ready', cues: cached, advance };
-  const info = await network();
+  const settings = await db.lyricSettings(track.id).catch(() => null);
   if (signal.aborted) return;
-  if (!info.isConnected || info.isInternetReachable === false) return { status: 'offline' };
-  if (!track.title || !track.artist || !track.album || track.artist === 'Unknown Artist' ||
-      track.album === 'Unknown Album' || !(duration >= 1 && duration <= 3600)) return missing;
-  if (!validProject(project)) return missing;
-  return limit(signal, async defer => {
+  const matchesCache = settings?.signature === key;
+  const cached = matchesCache ? parseLrc(settings.lrc, duration) : [];
+  const online = cues => ({ status: 'ready', source: 'lrclib', cues,
+    advance: matchesCache ? settings.onlineAdvance || 0 : 0 });
+  if (cached.length) return online(cached);
+
+  const known = track.title && track.artist && track.album && track.artist !== 'Unknown Artist' &&
+    track.album !== 'Unknown Album' && duration >= 1 && duration <= 3600;
+  if (!misses.has(db)) misses.set(db, new Map());
+  const recent = misses.get(db);
+  let fallback = missing;
+  let failure;
+  try {
+    const info = await network();
     if (signal.aborted) return;
-    const controller = new AbortController();
-    let cancel;
-    const cancelled = new Promise(resolve => { cancel = resolve; });
-    const stop = () => { controller.abort(); cancel(); };
-    signal.addEventListener('abort', stop);
-    let timer;
-    try {
-      const timeout = new Promise((_, reject) => {
-        timer = setTimeout(() => { controller.abort(); reject(new Error('Timeout')); }, 9000);
-      });
-      const data = await Promise.race([lookup(track, duration, controller.signal, request, project, defer), timeout, cancelled]);
+    if (!info.isConnected || info.isInternetReachable === false) fallback = { status: 'offline' };
+    else if (known && validProject(project) && (refresh || !(recent.get(key) > Date.now()))) {
+      const data = await limit(signal, defer => fetchRecord(track, duration, signal, request, project, defer));
       if (signal.aborted) return;
-      if (data?.instrumental === true && !data.syncedLyrics && !data.plainLyrics) return { status: 'instrumental' };
       const cues = parseLrc(data?.syncedLyrics, duration);
-      if (!cues.length || data.instrumental) return missing;
-      await db.cacheLyrics(track.id, key, data.syncedLyrics).catch(() => {});
-      return { status: 'ready', cues, advance };
-    } finally {
-      clearTimeout(timer);
-      signal.removeEventListener('abort', stop);
+      if (cues.length && !data.instrumental) {
+        recent.delete(key);
+        await db.cacheLyrics(track.id, key, data.syncedLyrics).catch(() => {});
+        return signal.aborted ? undefined : online(cues);
+      }
+      if (data?.instrumental === true && !data.syncedLyrics && !data.plainLyrics) {
+        fallback = { status: 'instrumental' };
+      } else {
+        if (recent.size >= 256) recent.delete(recent.keys().next().value);
+        recent.set(key, Date.now() + 600000);
+      }
     }
-  });
+  } catch (error) { failure = error; }
+  if (signal.aborted) return;
+  const metadata = await db.embedded(track.id).catch(() => null);
+  if (signal.aborted) return;
+  const candidates = metadata?.lyrics ?? await readFile(track).catch(() => []);
+  if (signal.aborted) return;
+  const cues = embeddedCues(candidates, duration);
+  if (cues.length) return { status: 'ready', source: 'embedded', cues, advance: settings?.advance || 0 };
+  if (failure) throw failure;
+  return fallback;
+}
+
+async function fetchRecord(track, duration, signal, request, project, defer) {
+  const controller = new AbortController();
+  let cancel;
+  const cancelled = new Promise(resolve => { cancel = resolve; });
+  const stop = () => { controller.abort(); cancel(); };
+  signal.addEventListener('abort', stop);
+  let timer;
+  try {
+    const timeout = new Promise((_, reject) => {
+      timer = setTimeout(() => { controller.abort(); reject(new Error('Timeout')); }, 9000);
+    });
+    return await Promise.race([lookup(track, duration, controller.signal, request, project, defer), timeout, cancelled]);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener('abort', stop);
+  }
 }
