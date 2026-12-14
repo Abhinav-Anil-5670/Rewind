@@ -11,7 +11,7 @@ Built with **React Native, Expo and JavaScript**. No account, streaming subscrip
 ## Listening with Rewind
 
 - **Build a library.** Choose a music folder on first launch or import individual files. Rewind checks subfolders, recognizes byte-identical copies and makes new discoveries available to search, playlists and Favorites.
-- **Browse by feel.** Turn the wheel or tap rows. All Songs is alphabetical. Albums use embedded credits and disc and track numbers. Swipe through the same collection in Cover Flow. Choose Silver, Midnight or Retro.
+- **Browse by feel.** Turn the wheel or tap rows. Triangles mark playable songs and chevrons open categories. Swipe through a long list while music plays, then resume wheel selection within the visible rows. All Songs is alphabetical. Albums use embedded credits and disc and track numbers. Swipe through the same collection in Cover Flow. Choose Silver, Midnight or Retro.
 - **Play a queue.** Reopen the current song without restarting it. New playlists default to looping, and explicit repeat choices persist. Shuffle preserves the current song. Rewind restores the queue and position paused after a restart.
 - **Follow the lyrics.** Open Show Lyrics from Now Playing. Timed lines follow the native playhead through pauses and seeks. Adjust synchronization for individual songs. Embedded and cached lyrics work offline.
 
@@ -75,7 +75,13 @@ Android uses the Storage Access Framework. Eligible local documents play in plac
 
 Scans run after selection, on startup, on foreground return and on request. Unchanged size and modification time avoid unnecessary reads. SHA-256 identifies new or changed files, so renaming a file preserves its identity while different encodings remain distinct. Only a complete, trusted scan can establish absence. Unavailable songs retain collection links. Rewind never deletes the external original.
 
-Bounded readers parse MP3 ID3v2.3/v2.4 and FLAC Vorbis Comments and PICTURE blocks. Embedded JPEG and PNG covers are shared by digest. Albums group by normalized title and album artist, falling back to the track artist. **Rescan Metadata** repairs stored tags while preserving explicit edits. Genre remains editable as metadata.
+Albums group by normalized album title and album artist, falling back to the track artist. Bounded readers extract embedded covers from MP3 ID3v2.2 PIC and v2.3/v2.4 APIC, FLAC PICTURE and Vorbis comment artwork, and iTunes-style M4A/MP4 cover atoms.
+
+Rewind checks image bytes for JPEG, PNG and simple static WebP, prefers front covers and shares identical images by digest. Device decoding support varies. **Settings → Rescan Metadata** can recover missing or corrupt covers without reimporting songs. Track IDs, playlist memberships, Favorites, history and manual edits stay intact. Genre remains editable as metadata.
+
+### Wheel feedback
+
+**Settings → Wheel sound** is on by default and respects saved preferences. A locally synthesized click follows each selection or adjustment step, including volume, seeking and lyric timing. A short queue limits bursts during rapid rotation. Installed Android builds preload the sound into a single native SoundPool stream without requesting audio focus. Expo Go and iOS use a reusable Expo Audio effect. Rebuild Android to include the native module.
 
 ### Playback and background audio
 
@@ -85,18 +91,25 @@ Background behavior depends on OS policy, audio focus and the connected device. 
 
 ### Lyrics and privacy
 
-Rewind checks embedded timed text first, including timestamped MP3 USLT, interpretable SYLT and FLAC comment fields. It then checks the local synchronized cache. Plain text alone is skipped.
+When you open Lyrics, Rewind prefers a synchronized [LRCLIB](https://lrclib.net/docs) match over embedded timing. It checks these sources in order.
 
-Online lookup is disabled by default. To enable it, copy the example file and set the variable to your real public HTTPS project page.
+1. A valid LRCLIB result in SQLite for the current song and matching metadata.
+2. A live v1 lookup when configured and connected.
+3. Embedded timestamps in MP3 USLT, supported SYLT frames or FLAC comments.
 
-```sh
-cp .env.example .env.local
-npm start -- --clear
+Only synchronized text is displayed. Cached and embedded lyrics work offline. Tap **Retry** beside Timing on embedded lyrics to check again after reconnecting. Rewind saves separate timing adjustments for each source per track.
+
+#### Configure online lookup
+
+A fresh checkout works offline. To enable live lookup for Rewind, copy [.env.example](.env.example) to `.env.local` and set the public project page.
+
+```dotenv
+EXPO_PUBLIC_LRCLIB_PROJECT_URL=https://github.com/Abhinav-Anil-5670/Rewind
 ```
 
-Use `EXPO_PUBLIC_LRCLIB_PROJECT_URL` for the public URL only. Expo embeds public variables in the application. Never put credentials there. Rebuild bundled installations after changing it.
+Restart Metro with `npm start -- --clear`. For EAS preview builds, set the same variable in your own project's `preview` environment and rebuild. Forks should use their own real public HTTPS project page. Expo embeds this value in the app. Never put secrets there. No API key is required.
 
-When Lyrics is opened and local sources miss, a configured client can send the title, artist, album and rounded duration to [LRCLIB](https://lrclib.net/docs). A missing title tag may yield a filename-derived title. Audio, covers and embedded lyrics stay local. Responses must match the recording metadata and duration. Requests are throttled and stale responses discarded.
+On a cache miss, the client identifies itself with the app name, version and public URL. It sends only the title, artist, album and rounded duration for matching. A missing title tag may yield a filename-derived title. Audio, artwork and embedded lyrics stay local. Rewind checks the returned title, ordered artist credits, album and duration within two seconds. It throttles requests, observes Retry-After and cancels stale lookups when tracks change.
 
 ## Verification
 
@@ -111,4 +124,6 @@ npx expo export --platform android
 
 The [tests](tests) generate synthetic tags and media data. They exercise wheel math, navigation, queue transitions, metadata, duplicate handling, SQLite migrations, rollback, persistent storage and synchronized lyrics. Native playback events and online responses are injected for deterministic tests.
 
-Android builds have been tested on physical devices. A JavaScript export alone cannot establish device behavior. For a new build, check downloaded files in airplane mode, folder access after restart, background track changes, headset controls, interruptions and paused restoration. iOS hardware behavior and live LRCLIB lookup remain unverified.
+A separate live integration check ran the application service on Node with SQLite. LRCLIB returned synchronized timelines for “Yellow” by Coldplay (49 cues) and “I Want to Live” by Borislav Slavov (47 cues). Both were reused with connectivity simulated as unavailable. A synthetic unknown track returned HTTP 404 and fell back to a synthetic embedded cue. No live response bodies are included in the tests.
+
+Earlier Android builds have been tested on physical devices. The latest native wheel sound, cover recovery on affected devices and live lookup on a phone still need installed-build checks. Test long lists across automatic track changes, downloaded files in airplane mode, folder access after restart, headset controls, interruptions and paused restoration. iOS hardware behavior remains unverified.
