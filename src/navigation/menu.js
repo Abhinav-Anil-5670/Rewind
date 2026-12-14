@@ -133,6 +133,7 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
       { ...link('Appearance'), detail: settings.theme }, link('Playback'),
       { id: 'haptics', title: 'Wheel haptics', detail: settings.haptics ? 'On' : 'Off', action: 'haptics' },
       { ...action('sound', 'Wheel sound'), detail: settings.wheelSound ? 'On' : 'Off' },
+      { ...action('wheelVolume', 'Wheel sound volume'), value: settings.wheelVolume ?? 100, disabled: !settings.wheelSound },
       link('Listening Stats'), link('Storage'), importRow,
       { ...action('rescan', scanProgress ? 'Stop Rescan' : 'Rescan Metadata'), detail: scanProgress },
       link('About'), action('reset', 'Reset Rewind…'),

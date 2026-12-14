@@ -1,3 +1,4 @@
+import { wheelLevel } from '../audio/clicks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
 import { useWheelSound } from '../audio/useWheelSound';
@@ -29,7 +30,7 @@ export function useLibrary() {
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const playClick = useWheelSound(session?.settings.wheelSound);
+  const playClick = useWheelSound(session?.settings.wheelSound, session?.settings.wheelVolume);
   const [scanProgress, setScanProgress] = useState(null);
   const scanning = useRef(false);
   const busy = useRef(false);
@@ -50,6 +51,7 @@ export function useLibrary() {
       const saved = await db.read('settings');
       const catalog = buildCatalog(tracks);
       const settings = {
+        wheelVolume: wheelLevel(saved?.wheelVolume),
         wheelSound: saved?.wheelSound !== false,
         theme: Object.hasOwn(finishes, saved?.theme) ? saved.theme : 'Silver',
         haptics: saved?.haptics !== false, welcomed: saved?.welcomed === true || !!tracks.length,
@@ -216,7 +218,7 @@ export function useLibrary() {
         replaceCatalog([]);
         engine.load(restoreQueue(null, new Map()), false);
         setSession(previous => ({ ...previous, lists: [{ id: 1, name: 'Favorites', ids: [] }],
-          settings: { theme: 'Silver', haptics: true, welcomed: false, wheelSound: true } }));
+          settings: { theme: 'Silver', haptics: true, welcomed: false, wheelSound: true, wheelVolume: 100 } }));
         let failed = false;
         for (const track of catalog.tracks) {
           try { await cleanFiles(track, db); } catch { failed = true; }

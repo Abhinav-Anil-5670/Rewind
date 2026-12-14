@@ -1,3 +1,4 @@
+import WheelVolume from './WheelVolume';
 import { memo, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -15,7 +16,7 @@ export function menuRowHeight(height, count, minHeight, fillMenu) {
   return Math.max(minHeight, height / Math.min(visible, count));
 }
 
-export default function MenuList({ menuRef, viewport, reveal, rows, index, finish, activate, reduced, compact, retro, onOptions, current }) {
+export default function MenuList({ adjusting, setVolume, menuRef, viewport, reveal, rows, index, finish, activate, reduced, compact, retro, onOptions, current }) {
   const ref = useRef(null);
   const offset = useRef(0);
   const [height, setHeight] = useState(0);
@@ -27,9 +28,9 @@ export default function MenuList({ menuRef, viewport, reveal, rows, index, finis
   const manual = useRef(false);
   const moving = useRef(false);
   const cursor = useRef(index);
-  const callbacks = useRef({ activate, onOptions });
+  const callbacks = useRef({ activate, onOptions, setVolume });
   useLayoutEffect(() => {
-    callbacks.current = { activate, onOptions };
+    callbacks.current = { activate, onOptions, setVolume };
     cursor.current = index;
   });
   useImperativeHandle(menuRef, () => ({
@@ -76,10 +77,13 @@ export default function MenuList({ menuRef, viewport, reveal, rows, index, finis
     }
   }, [height, rowHeight, index, reduced, reveal, rows, viewport]);
 
-  const renderRow = useCallback(({ item, index: i }) => (
-    <MenuRow row={item} i={i} active={index === i} playing={item.id === current}
-      callbacks={callbacks} finish={finish} retro={retro} rowHeight={rowHeight} />
-  ), [index, current, finish, retro, rowHeight]);
+  const renderRow = useCallback(({ item, index: i }) => {
+    if (item.action === 'wheelVolume') return <WheelVolume row={item} height={rowHeight}
+      active={index === i} adjusting={adjusting} finish={finish}
+      select={() => callbacks.current.activate(i)} change={value => callbacks.current.setVolume(value)} />;
+    return <MenuRow row={item} i={i} active={index === i} playing={item.id === current}
+      callbacks={callbacks} finish={finish} retro={retro} rowHeight={rowHeight} />;
+  }, [adjusting, index, current, finish, retro, rowHeight]);
   const layout = useCallback((_, i) => ({ index: i, length: rowHeight, offset: i * rowHeight }), [rowHeight]);
   return <FlatList testID="menu-list" showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
     ref={ref} style={styles.list} onLayout={event => setHeight(event.nativeEvent.layout.height)}

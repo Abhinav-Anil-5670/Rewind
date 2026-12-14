@@ -18,7 +18,7 @@ import NowPlaying from './NowPlaying';
 import LibraryEditor from './LibraryEditor';
 import { LibraryInfo, SearchBox } from './LibraryInfo';
 import { useLibraryActions } from './useLibraryActions';
-import { adjustmentSteps } from '../audio/clicks';
+import { adjustmentSteps, wheelLevel } from '../audio/clicks';
 import { formatTime } from '../audio/listening';
 
 const emptyPlayback = {};
@@ -65,6 +65,7 @@ function Ready() {
   const [stack, dispatch] = useReducer(stackReducer, [frame()]);
   const [seekMode, setSeekMode] = useState(false);
   const [backward, setBackward] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
   const menu = useRef(null);
   const lastTick = useRef(0);
   const reduced = useReducedMotion();
@@ -97,6 +98,7 @@ function Ready() {
   const positions = useMemo(() => new Map(ids.map((key, i) => [key, i])), [ids]);
   const storedIndex = positions.get(route.selected) ?? -1;
   const index = storedIndex >= 0 ? storedIndex : Math.max(0, Math.min(count - 1, route.index));
+  const volumeMode = adjusting && rows[index]?.action === 'wheelVolume' && settings.wheelSound;
   const finish = finishes[settings.theme];
   const retro = settings.theme === 'Retro';
   const { fontScale } = useWindowDimensions();
@@ -104,8 +106,8 @@ function Ready() {
   const featured = useMemo(() => isHome && (albums.find(album => album.tracks.includes(track)) ?? albums[0]),
     [isHome, albums, track]);
 
-  const tick = useCallback((clicks = 0) => {
-    if (clicks) playClick?.(clicks);
+  const tick = useCallback((clicks = 0, volume) => {
+    if (clicks) playClick?.(clicks, volume);
     const time = Date.now();
     if (time - lastTick.current >= 45) {
       lastTick.current = time;
@@ -115,6 +117,7 @@ function Ready() {
 
   const back = useCallback((home = false) => {
     Keyboard.dismiss();
+    setAdjusting(false);
     setBackward(true);
     setSeekMode(false);
     dispatch({ type: home ? 'home' : 'back' });
@@ -132,6 +135,7 @@ function Ready() {
   const actions = useLibraryActions(route, back, dispatch);
   function open(destination, i = index) {
     Keyboard.dismiss();
+    setAdjusting(false);
     setBackward(false);
     setSeekMode(false);
     dispatch({ type: 'open', frame: destination, index: i, selected: ids[i], viewport: menu.current?.snapshot() });
@@ -155,6 +159,7 @@ function Ready() {
   }
   function activate(i) {
     if (progress) return;
+    setAdjusting(false);
     tick();
     if (lyrics) return lyricAction.current?.select();
     if (now) return toggleMode();
@@ -179,6 +184,7 @@ function Ready() {
         dispatch({ type: 'reset' });
         return configure({ welcomed: true });
       case 'theme': return configure({ theme: row.id });
+      case 'wheelVolume': return setAdjusting(settings.wheelSound && !volumeMode);
       case 'sound': return configure({ wheelSound: !settings.wheelSound });
       case 'haptics': return configure({ haptics: !settings.haptics });
       case 'shuffle': return engine.shuffle();
@@ -192,6 +198,16 @@ function Ready() {
   }
   function step(steps) {
     if (progress) return;
+    if (volumeMode) {
+      const value = settings.wheelVolume ?? 100;
+      const changes = adjustmentSteps(value, steps, 5, 0, 100);
+      if (changes) {
+        const next = wheelLevel(value + steps * 5);
+        configure({ wheelVolume: next });
+        tick(changes, next);
+      }
+      return;
+    }
     if (now || lyrics) {
       const clock = engine.getClock();
       const tuning = lyrics ? lyricAction.current?.turn(steps) : null;
@@ -217,6 +233,9 @@ function Ready() {
     }
   }
   function keyPress(key) {
+    // Only the wheel dispatches keys. Display taps share actions, never this sound.
+    playClick?.(1);
+    if (key === 'menu' && volumeMode) return setAdjusting(false);
     if (progress) {
       if (!progress.picking && ['menu', 'select', 'home'].includes(key)) cancelImport();
       return;
@@ -282,7 +301,8 @@ function Ready() {
         <Text style={[styles.welcome, { color }]}>{folderHelp} Originals stay untouched.</Text>
       </ScrollView>}
       {!!count && <View style={styles.body}>
-        <MenuList menuRef={menu} viewport={route.viewport} reveal={route.reveal} rows={rows} index={index} activate={activate} onOptions={options} current={playback.current}
+        <MenuList adjusting={volumeMode} setVolume={value => configure({ wheelVolume: value })}
+          menuRef={menu} viewport={route.viewport} reveal={route.reveal} rows={rows} index={index} activate={activate} onOptions={options} current={playback.current}
           finish={finish} reduced={reduced} compact={isHome} retro={retro} />
         {isHome && featured && width >= 250 * fontScale && height >= 175 * fontScale &&
           <HomeSleeve width={width} height={height} album={featured}
@@ -320,7 +340,7 @@ function Ready() {
     {actions.editor && <LibraryEditor {...actions} finish={finish} />}
     <DeviceShell finish={finish} renderScreen={display}
       renderWheel={diameter => <ClickWheel diameter={diameter} finish={finish} onStep={step} onKey={keyPress}
-        centerLabel={lyrics ? 'Lyrics timing or retry' : progress ? 'Stop import' : now ? (seekMode ? 'Switch to volume' : 'Switch to seek') :
+        centerLabel={volumeMode ? 'Finish wheel volume' : lyrics ? 'Lyrics timing or retry' : progress ? 'Stop import' : now ? (seekMode ? 'Switch to volume' : 'Switch to seek') :
           info ? 'Done' : flow ? 'Open album' : undefined}
         canSelect={!progress?.picking} canHold={now || !!rows[index]?.track} hasQueue={!!track && !progress} />} />
   </>;

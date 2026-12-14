@@ -26,3 +26,10 @@ export function adjustmentSteps(value, delta, unit, min, max) {
   const remaining = delta > 0 ? max - value : value - min;
   return Math.min(Math.abs(delta), Math.max(0, Math.ceil(remaining / unit - 1e-8)));
 }
+
+// 0% is -20 dB relative to the original click. Off is a separate switch.
+export function wheelLevel(value) {
+  return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 100;
+}
+
+export const wheelGain = value => 0.28 * 10 ** ((wheelLevel(value) - 100) / 100);

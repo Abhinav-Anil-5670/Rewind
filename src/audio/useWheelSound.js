@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef } from 'react';
 import { requireOptionalNativeModule } from 'expo';
 import { createAudioPlayer } from 'expo-audio';
 import { Asset } from 'expo-asset';
-import { clickTrain } from './clicks';
+import { clickTrain, wheelGain } from './clicks';
 
-export function useWheelSound(enabled) {
+export function useWheelSound(enabled, volume) {
+  const gain = useRef(wheelGain(volume));
   const train = useRef(null);
   useEffect(() => {
     if (!enabled) return;
@@ -18,12 +19,14 @@ export function useWheelSound(enabled) {
       // Expo Go and iOS use one preloaded effect without media registration.
       try {
         player = createAudioPlayer(sample, { keepAudioSessionActive: false });
-        player.volume = 0.28;
         train.current = clickTrain(() => {
           if (!player.isLoaded || seeking) return;
           seeking = true;
           player.seekTo(0).then(() => {
-            if (!disposed) player.play();
+            if (!disposed) {
+              player.volume = gain.current;
+              player.play();
+            }
           }).catch(() => {}).finally(() => { seeking = false; });
         });
       } catch { /* Optional audio feedback must never block navigation. */ }
@@ -32,7 +35,7 @@ export function useWheelSound(enabled) {
       Asset.fromModule(sample).downloadAsync().then(asset => {
         if (disposed) return;
         pool.prepare(asset.localUri);
-        train.current = clickTrain(() => pool.tick());
+        train.current = clickTrain(() => pool.tick(gain.current));
       }).catch(fallback);
     } else fallback();
     return () => {
@@ -44,5 +47,9 @@ export function useWheelSound(enabled) {
       player?.release();
     };
   }, [enabled]);
-  return useCallback(count => train.current?.step(count), []);
+  return useCallback((count, level = volume) => {
+    if (!enabled) return;
+    gain.current = wheelGain(level);
+    train.current?.step(count);
+  }, [enabled, volume]);
 }

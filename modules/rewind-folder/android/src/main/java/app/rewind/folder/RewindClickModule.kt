@@ -22,7 +22,7 @@ class RewindClickModule : Module() {
     Function("prepare") { uri: String ->
       dispose()
       val attributes = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+        .setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
         .build()
       val sound = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(attributes).build()
@@ -32,8 +32,9 @@ class RewindClickModule : Module() {
       }
       check(sound.load(requireNotNull(Uri.parse(uri).path), 1) != 0)
     }
-    Function("tick") {
-      if (sample != 0) pool?.play(sample, 0.28f, 0.28f, 1, 0, 1f)
+    Function("tick") { gain: Double ->
+      val level = gain.toFloat().coerceIn(0f, 0.28f)
+      if (sample != 0) pool?.play(sample, level, level, 1, 0, 1f)
       Unit
     }
     Function("dispose") { dispose() }

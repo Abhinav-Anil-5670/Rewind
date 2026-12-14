@@ -1,0 +1,71 @@
+import { jest } from '@jest/globals';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useState } from 'react';
+import { useLibrary } from '../src/store/useLibrary';
+import { buildCatalog } from '../src/library/catalog';
+import App from '../App';
+
+let mockWheel;
+jest.mock('../src/components/ClickWheel', () => {
+  const Wheel = jest.requireActual('../src/components/ClickWheel').default;
+  return function TestWheel(props) {
+    mockWheel = props;
+    return <Wheel {...props} />;
+  };
+});
+
+jest.mock('../src/store/useLibrary', () => ({ useLibrary: jest.fn() }));
+
+const tap = name => fireEvent.press(screen.getByRole('button', { name }));
+const key = (name, actionName = 'activate') => fireEvent(screen.getByRole('button', { name }),
+  'accessibilityAction', { nativeEvent: { actionName } });
+const rotate = steps => act(async () => mockWheel.onStep(steps));
+
+function setup() {
+  const catalog = buildCatalog(['A', 'B', 'C'].map(id => ({ id, artist: 'Artist', album: 'Album', title: 'Song ' + id })));
+  const playback = { current: 'C', order: ['B', 'C'], playing: true };
+  const engine = { getState: () => playback, subscribe: () => () => {}, toggle: jest.fn(), skip: jest.fn(), select: jest.fn() };
+  const playClick = jest.fn();
+  useLibrary.mockImplementation(function useSession() {
+    const [settings, set] = useState({ welcomed: true, theme: 'Silver', wheelSound: true, wheelVolume: 100 });
+    return { session: { settings, catalog, engine, lists: [{ id: 1, name: 'Favorites', ids: ['B'] }] },
+      playClick, configure: patch => set(prev => ({ ...prev, ...patch })) };
+  });
+  return { engine, playClick };
+}
+
+test('wheel keys and holds click once each while display actions stay silent', async () => {
+  const { playClick } = setup();
+  await render(<App />);
+  await tap('Music');
+  await tap('All Songs');
+  await tap('Back');
+  expect(playClick).not.toHaveBeenCalled();
+  await key('Menu');
+  await key('Select highlighted item');
+  await key('Play or pause');
+  await key('Next track');
+  await key('Previous track');
+  await tap('All Songs');
+  await key('Select highlighted item', 'longpress');
+  await key('Menu', 'longpress');
+  expect(playClick.mock.calls).toEqual(Array(7).fill([1]));
+});
+
+test('slider touch is silent and wheel adjustment previews the new gain without changing playback', async () => {
+  const { playClick } = setup();
+  await render(<App />);
+  await tap('Settings');
+  const slider = screen.getByTestId('wheel-slider');
+  await fireEvent(slider, 'layout', { nativeEvent: { layout: { width: 212 } } });
+  await fireEvent(slider, 'responderRelease', { nativeEvent: { locationX: 106 } });
+  expect(screen.getByText('50%')).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Wheel sound volume'));
+  expect(playClick).not.toHaveBeenCalled();
+  await rotate(-2);
+  expect(playClick).toHaveBeenCalledWith(2, 40);
+  expect(screen.getByText('‹ 40% ›')).toBeOnTheScreen();
+  await key('Finish wheel volume');
+  await tap('Wheel sound');
+  expect(screen.getByRole('adjustable', { name: 'Wheel sound volume', disabled: true })).toBeOnTheScreen();
+});
