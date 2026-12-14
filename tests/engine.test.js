@@ -1,0 +1,517 @@
+import { beforeEach, jest } from '@jest/globals';
+import { DatabaseSync } from 'node:sqlite';
+import { Platform } from 'react-native';
+import { isRunningInExpoGo } from 'expo';
+import { createAudioPlaylist, setAudioModeAsync } from 'expo-audio';
+import { adapter } from './sqlite';
+import { repository } from '../src/db/library';
+import { activeLine } from '../src/lyrics/timing';
+import { available } from '../src/library/files';
+import { buildCatalog } from '../src/library/catalog';
+import { Playback } from '../src/audio/engine';
+
+// Contract tests inject native events and record commands. They cannot verify decoding or sound.
+jest.mock('expo', () => ({ isRunningInExpoGo: jest.fn() }));
+jest.mock('expo-audio', () => ({
+  createAudioPlaylist: jest.fn(), setAudioModeAsync: jest.fn(),
+}));
+jest.mock('../src/library/files', () => ({ available: jest.fn(() => true) }));
+
+const ids = ['a', 'b'];
+const catalog = buildCatalog(ids.map(id => ({ id, title: id, artist: 'Artist', album: 'Album', uri: 'file:///' + id })));
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  isRunningInExpoGo.mockReturnValue(true);
+});
+
+function setup(saved = {}, loaded = true) {
+  const instances = [];
+  createAudioPlaylist.mockImplementation(({ sources, loop }) => {
+    const native = {
+      sources, loop, snapshot: { isLoaded: loaded, duration: 100, currentTime: 0, playing: false },
+      setActiveForLockScreen: jest.fn(), updateLockScreenMetadata: jest.fn(), clearLockScreenControls: jest.fn(),
+      currentIndex: 0, trackCount: sources.length, play: jest.fn(), pause: jest.fn(),
+      seekTo: jest.fn(async seconds => { native.snapshot.currentTime = seconds; }),
+      release: jest.fn(), destroy: jest.fn(), remove: jest.fn(),
+      skipTo: index => { native.currentIndex = index; },
+      addListener: (_, callback) => { native.event = callback; return { remove: native.remove }; },
+      get currentStatus() {
+        return { ...native.snapshot, currentIndex: native.currentIndex };
+      },
+    };
+    instances.push(native);
+    return native;
+  });
+  const db = { save: jest.fn(async () => {}), listen: jest.fn(async () => {}) };
+  const engine = new Playback(db, catalog, saved, jest.fn());
+  return { engine, instances, db };
+}
+
+test('pause before native play acknowledgement cancels the request', () => {
+  const { engine, instances } = setup();
+  engine.select(ids, 'a');
+  const [list] = instances;
+  engine.toggle();
+  expect(list.play).toHaveBeenCalledTimes(1);
+  expect(list.pause).toHaveBeenCalledTimes(1);
+  engine.close();
+});
+
+test('cold restore never starts audio and a missing track does not turn skip into play', async () => {
+  const { engine, instances } = setup({ original: ids, order: ids, current: 'b', position: 15 });
+  await engine.start();
+  expect(instances[0].seekTo).toHaveBeenCalledWith(15);
+  expect(instances[0].play).not.toHaveBeenCalled();
+  engine.close();
+  available.mockReturnValueOnce(false);
+  const retry = setup({ original: ids, current: 'a' });
+  await retry.engine.start();
+  expect(retry.engine.state.error).toMatch(/missing/);
+  retry.engine.skip(1);
+  expect(retry.instances[0].play).not.toHaveBeenCalled();
+  retry.engine.close();
+});
+
+test('a ready paused item with an empty buffer does not time out after restore', async () => {
+  jest.useFakeTimers();
+  const { engine, instances } = setup({ original: ids, current: 'a' });
+  try {
+    await engine.start();
+    const [list] = instances;
+    list.event({ ...list.currentStatus, isBuffering: true });
+    jest.advanceTimersByTime(13000);
+    expect(engine.state).toMatchObject({ playing: false, loading: false, error: null });
+    expect(list.play).not.toHaveBeenCalled();
+  } finally {
+    engine.close();
+    jest.useRealTimers();
+  }
+});
+
+test('a decoder failure at a track boundary never saves the previous position for the next song', async () => {
+  const { engine, instances, db } = setup({ original: ids, current: 'a' });
+  await engine.start();
+  const [list] = instances;
+  list.event({ ...list.currentStatus, currentTime: 85, playing: true });
+  list.currentIndex = 1;
+  list.event({ ...list.currentStatus, error: 'corrupt' });
+  expect(db.save).toHaveBeenLastCalledWith('playback', expect.objectContaining({ current: 'b', position: 0 }));
+  engine.close();
+});
+
+test('paused skips reuse the playlist and ignore a delayed event from the old index', async () => {
+  const { engine, instances } = setup({ original: ids, current: 'a' });
+  await engine.start();
+  const [list] = instances;
+  const stale = list.currentStatus;
+  engine.skip(1);
+  list.event(stale);
+  expect(engine.state.current).toBe('b');
+  expect(list.play).not.toHaveBeenCalled();
+  expect(instances).toHaveLength(1);
+  engine.close();
+});
+
+test('a track transition invalidates queued seeks and stale resume requests', async () => {
+  const { engine, instances } = setup({ original: ids, current: 'a' });
+  await engine.start();
+  const [list] = instances;
+  let finish;
+  list.seekTo.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const request = engine.seek(14, true);
+  engine.seek(23);
+  list.currentIndex = 1;
+  list.event(list.currentStatus);
+  finish();
+  await request;
+  expect(list.seekTo).toHaveBeenCalledTimes(1);
+  expect(list.play).not.toHaveBeenCalled();
+  expect(engine.state.current).toBe('b');
+  engine.close();
+});
+
+test('a native skip before the JS transition event cannot receive the old seek or resume', async () => {
+  const { engine, instances } = setup({ original: ids, current: 'a' });
+  try {
+    await engine.start();
+    const [list] = instances;
+    let finish;
+    list.seekTo.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const request = engine.seek(14, true);
+    engine.seek(23);
+    list.currentIndex = 1;
+    finish();
+    await request;
+    expect(list.seekTo).toHaveBeenCalledTimes(1);
+    expect(list.play).not.toHaveBeenCalled();
+    expect(engine.state.current).toBe('b');
+    expect(engine.clock.position).toBe(0);
+  } finally { engine.close(); }
+});
+
+test('replaced and closed playlists dispose their subscription and ignore late events', () => {
+  const { engine, instances } = setup({}, false);
+  engine.select(ids, 'a');
+  engine.select(ids, 'b');
+  instances[0].event({ ...instances[0].currentStatus, error: 'late' });
+  expect(engine.state.current).toBe('b');
+  expect(engine.state.error).toBeNull();
+  engine.close();
+  engine.close();
+  for (const native of instances) {
+    for (const fn of [native.remove, native.destroy, native.release]) expect(fn).toHaveBeenCalledTimes(1);
+  }
+  engine.select(ids, 'a');
+  expect(instances).toHaveLength(2);
+});
+
+test('a stalled load times out and the next play retries on a new instance', () => {
+  jest.useFakeTimers();
+  const { engine, instances } = setup({}, false);
+  try {
+    engine.select(ids, 'a');
+    jest.advanceTimersByTime(12000);
+    expect(engine.state.error).toMatch(/decode/);
+    expect(instances[0].release).toHaveBeenCalledTimes(1);
+    engine.toggle();
+    expect(instances).toHaveLength(2);
+    engine.close();
+    expect(jest.getTimerCount()).toBe(0);
+  } finally { jest.useRealTimers(); }
+});
+
+test('folder availability changes keep the logical queue and map native events to playable IDs', async () => {
+  const { engine, instances } = setup({ original: ids, order: ids, current: 'b' });
+  await engine.start();
+  engine.setCatalog(buildCatalog([{ ...catalog.tracks[0], unavailable: 1 }, catalog.tracks[1]]));
+  expect(engine.state.order).toEqual(ids);
+  expect(instances.at(-1).trackCount).toBe(1);
+  instances.at(-1).event({ ...instances.at(-1).currentStatus, currentTime: 4 });
+  expect(engine.state.current).toBe('b');
+  expect(engine.clock.position).toBe(4);
+  engine.setCatalog(catalog);
+  expect(instances.at(-1).trackCount).toBe(2);
+  expect(instances.at(-1).seekTo).toHaveBeenCalledWith(4);
+  expect(instances.at(-1).play).not.toHaveBeenCalled();
+  engine.close();
+});
+
+test('Expo Go stays foreground-only without acquiring native media controls', async () => {
+  const { engine, instances } = setup();
+  await engine.start();
+  engine.select(ids, 'a');
+  const [list] = instances;
+  list.event({ ...list.currentStatus, playing: true });
+  expect(setAudioModeAsync).toHaveBeenCalledWith(expect.objectContaining({ shouldPlayInBackground: false }));
+  expect(list.setActiveForLockScreen).not.toHaveBeenCalled();
+  engine.close();
+});
+
+test('native session requests track commands and updates only changed metadata including artwork removal', async () => {
+  isRunningInExpoGo.mockReturnValue(false);
+  const { engine, instances } = setup();
+  try {
+    await engine.start();
+    expect(setAudioModeAsync).toHaveBeenCalledWith({
+      playsInSilentMode: true, allowsRecording: false, interruptionMode: 'doNotMix', shouldPlayInBackground: true,
+    });
+    const [a, b] = catalog.tracks;
+    const cover = { uri: 'file:///cover.jpg' };
+    engine.setCatalog(buildCatalog([{ ...a, cover }, b]));
+    engine.select(ids, 'a');
+    const [list] = instances;
+    expect(list.setActiveForLockScreen).toHaveBeenCalledWith(true,
+      { title: 'a', artist: 'Artist', albumTitle: 'Album', artworkUrl: cover.uri },
+      expect.objectContaining({ showNextTrack: true, showPreviousTrack: true, isLiveStream: false }));
+    engine.setCatalog(buildCatalog([{ ...a, cover }, { ...b, artist: 'New' }]));
+    expect(list.updateLockScreenMetadata).not.toHaveBeenCalled();
+    engine.setForeground(false);
+    list.currentIndex = 1;
+    list.event({ ...list.currentStatus, playing: true, currentTime: 3 });
+    expect(list.updateLockScreenMetadata.mock.calls).toEqual([[{ title: 'b', artist: 'New', albumTitle: 'Album' }]]);
+    engine.setCatalog(buildCatalog([a, { ...b, title: 'Edited', cover }]));
+    expect(list.updateLockScreenMetadata).toHaveBeenLastCalledWith({
+      title: 'Edited', artist: 'Artist', albumTitle: 'Album', artworkUrl: cover.uri,
+    });
+    expect(list.setActiveForLockScreen).toHaveBeenCalledTimes(1);
+    expect(list.play).toHaveBeenCalledTimes(1);
+    list.remove.mockImplementation(() => { throw new Error('already removed'); });
+    engine.close();
+    expect(list.clearLockScreenControls).toHaveBeenCalledTimes(1);
+    expect(list.release).toHaveBeenCalledTimes(1);
+  } finally { engine.close(); }
+});
+
+test('a paused queue edit retains controls and switches to five second skips for one playable item', async () => {
+  isRunningInExpoGo.mockReturnValue(false);
+  const { engine, instances } = setup();
+  try {
+    engine.select(ids, 'a');
+    const [first] = instances;
+    first.event({ ...first.currentStatus, playing: true });
+    first.event({ ...first.currentStatus, currentTime: 21 });
+    engine.edit('b', 'remove');
+    await Promise.resolve();
+    const single = instances[1];
+    expect(first.clearLockScreenControls).toHaveBeenCalledTimes(1);
+    expect(single.setActiveForLockScreen).toHaveBeenCalledWith(true, expect.any(Object), {
+      showNextTrack: false, showPreviousTrack: false, isLiveStream: false, showSeekForward: true,
+      showSeekBackward: true, seekForwardIntervalSeconds: 5, seekBackwardIntervalSeconds: 5,
+    });
+    expect(single.play).not.toHaveBeenCalled();
+    expect(single.seekTo).toHaveBeenCalledWith(21);
+  } finally { engine.close(); }
+});
+
+test('foreground snapshots resync the lyrics clock and persist a paused remote seek without duplicate listeners', async () => {
+  isRunningInExpoGo.mockReturnValue(false);
+  const { engine, instances, db } = setup();
+  try {
+    engine.select(ids, 'a');
+    const [list] = instances;
+    list.event({ ...list.currentStatus, playing: true, currentTime: 76 });
+    engine.setForeground(false);
+    list.currentIndex = 1;
+    list.snapshot.currentTime = 12;
+    engine.setForeground(true);
+    expect(engine.state).toMatchObject({ current: 'b', playing: false });
+    expect(activeLine([{ timeMs: 0 }, { timeMs: 11000 }, { timeMs: 15000 }], engine.clock.position)).toBe(1);
+    list.snapshot.currentTime = 39;
+    list.event(list.currentStatus);
+    expect(db.save).toHaveBeenLastCalledWith('playback', expect.objectContaining({ current: 'b', position: 39 }));
+    for (let i = 0; i < 10; i++) {
+      engine.setForeground(false);
+      engine.setForeground(true);
+    }
+    expect(list.play).toHaveBeenCalledTimes(1);
+    expect(list.setActiveForLockScreen).toHaveBeenCalledTimes(1);
+    expect(instances).toHaveLength(1);
+    expect(list.remove).not.toHaveBeenCalled();
+    expect(list.pause).not.toHaveBeenCalled();
+  } finally { engine.close(); }
+});
+
+test('iOS reconciles a silent remote pause only in foreground and never restarts on an interruption', () => {
+  const platform = jest.replaceProperty(Platform, 'OS', 'ios');
+  jest.useFakeTimers();
+  isRunningInExpoGo.mockReturnValue(false);
+  const { engine, instances } = setup();
+  try {
+    engine.select(ids, 'a');
+    const [list] = instances;
+    list.event({ ...list.currentStatus, playing: true });
+    list.snapshot = { ...list.snapshot, currentTime: 43, playing: false, isBuffering: true };
+    jest.advanceTimersByTime(13000);
+    expect(engine.state).toMatchObject({ playing: false, loading: false, error: null });
+    expect(engine.clock.position).toBe(43);
+    engine.setForeground(false);
+    expect(jest.getTimerCount()).toBe(0);
+    list.snapshot = { ...list.snapshot, currentTime: 53, playing: true, isBuffering: false };
+    engine.setForeground(true);
+    engine.setForeground(true);
+    expect(engine.state.playing).toBe(true);
+    expect(list.play).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(1);
+    engine.close();
+    expect(jest.getTimerCount()).toBe(0);
+  } finally {
+    engine.close();
+    platform.restore();
+    jest.useRealTimers();
+  }
+});
+
+test('native shuffled order, repeat boundaries and paused remote seek round-trip via SQLite without autoplay', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  const db = await repository(adapter(sqlite));
+  isRunningInExpoGo.mockReturnValue(false);
+  const { engine, instances } = setup();
+  engine.db = db;
+  let restored;
+  try {
+    engine.select(ids, 'b', true);
+    const [list] = instances;
+    expect(list.sources).toEqual([{ uri: 'file:///b' }, { uri: 'file:///a' }]);
+    engine.repeat();
+    expect(list.loop).toBe('all');
+    engine.setForeground(false);
+    list.currentIndex = 1;
+    list.event({ ...list.currentStatus, playing: true });
+    list.event({ ...list.currentStatus, didJustFinish: true, currentTime: 100 });
+    expect(engine.state.ended).toBe(false);
+    list.currentIndex = 0;
+    list.event({ ...list.currentStatus, playing: true });
+    expect(engine.state.current).toBe('b');
+    engine.repeat();
+    expect(list.loop).toBe('single');
+    list.event({ ...list.currentStatus, didJustFinish: true, currentTime: 100 });
+    list.event({ ...list.currentStatus, playing: true, currentTime: 1 });
+    expect(engine.state).toMatchObject({ current: 'b', playing: true, ended: false });
+    list.event({ ...list.currentStatus, currentTime: 1 });
+    list.event({ ...list.currentStatus, currentTime: 47 });
+    const saved = await db.read('playback');
+    expect(saved).toMatchObject({ current: 'b', order: ['b', 'a'], repeat: 'single', shuffled: true, position: 47 });
+    engine.close();
+    restored = new Playback(db, catalog, await db.read('playback'), jest.fn());
+    await restored.start();
+    const second = instances[1];
+    expect(second.sources).toEqual(list.sources);
+    expect(second.loop).toBe('single');
+    expect(second.seekTo).toHaveBeenCalledWith(47);
+    expect(second.play).not.toHaveBeenCalled();
+    expect(second.setActiveForLockScreen).not.toHaveBeenCalled();
+  } finally {
+    engine.close();
+    restored?.close();
+    await db.read('playback');
+    sqlite.close();
+  }
+});
+
+test('an actual native skip supersedes a pending local skip, even when a late finish arrives', () => {
+  const { engine, instances } = setup();
+  engine.select(ids, 'a');
+  const [list] = instances;
+  list.event({ ...list.currentStatus, playing: true });
+  list.snapshot.isLoaded = false;
+  list.pause.mockImplementation(() => list.event(list.currentStatus));
+  engine.skip(1);
+  expect(engine.state.current).toBe('b');
+  list.currentIndex = 0;
+  list.event({ ...list.currentStatus, isLoaded: true, currentTime: 8 });
+  list.event({ ...list.currentStatus, currentIndex: 1, didJustFinish: true });
+  expect(engine.state).toMatchObject({ current: 'a', playing: false, ended: false, loading: false });
+  expect(engine.clock.position).toBe(8);
+  expect(list.play).toHaveBeenCalledTimes(1);
+  engine.close();
+});
+
+test('restore waits for duration and the load deadline checks native readiness after suspension', async () => {
+  jest.useFakeTimers();
+  const { engine, instances } = setup({ original: ids, current: 'b', position: 43 }, false);
+  try {
+    await engine.start();
+    const [list] = instances;
+    list.event({ ...list.currentStatus, isLoaded: true, duration: 0 });
+    expect(engine.clock.position).toBe(43);
+    list.snapshot.isLoaded = true;
+    jest.advanceTimersByTime(12000);
+    await Promise.resolve();
+    expect(list.seekTo).toHaveBeenCalledWith(43);
+    expect(list.play).not.toHaveBeenCalled();
+    expect(engine.state.error).toBeNull();
+  } finally {
+    engine.close();
+    jest.useRealTimers();
+  }
+});
+
+test('failed control registration does not break playback or alert on every status tick', async () => {
+  isRunningInExpoGo.mockReturnValue(false);
+  const { engine, instances } = setup({ original: ids, current: 'a' });
+  try {
+    await engine.start();
+    const [list] = instances;
+    list.setActiveForLockScreen.mockImplementationOnce(() => { throw new Error('unavailable'); });
+    engine.toggle();
+    for (let currentTime = 1; currentTime <= 10; currentTime++) {
+      list.event({ ...list.currentStatus, currentTime, playing: true });
+    }
+    expect(engine.state.playing).toBe(true);
+    expect(engine.notify).toHaveBeenCalledTimes(1);
+    expect(list.setActiveForLockScreen).toHaveBeenCalledTimes(1);
+    expect(list.play).toHaveBeenCalledTimes(1);
+  } finally { engine.close(); }
+});
+
+test.each(['android', 'ios'])('%s repeat off stops at the final item, then accepts a remote replay', os => {
+  const platform = jest.replaceProperty(Platform, 'OS', os);
+  jest.useFakeTimers();
+  isRunningInExpoGo.mockReturnValue(false);
+  const { engine, instances, db } = setup();
+  try {
+    engine.select(ids, 'b');
+    const [list] = instances;
+    list.event({ ...list.currentStatus, playing: true, currentTime: 99 });
+    expect(jest.getTimerCount()).toBe(os === 'ios' ? 1 : 0);
+    const skip = jest.spyOn(list, 'skipTo');
+    list.event({ ...list.currentStatus, didJustFinish: true, currentTime: 100 });
+    list.event(list.currentStatus);
+    expect(engine.state).toMatchObject({ playing: false, ended: true, current: 'b' });
+    expect(skip).toHaveBeenCalledWith(1);
+    expect(list.pause).toHaveBeenCalledTimes(1);
+    expect(db.save).toHaveBeenLastCalledWith('playback', expect.objectContaining({ position: 0 }));
+    list.event({ ...list.currentStatus, playing: true, currentTime: 0.7 });
+    expect(engine.state).toMatchObject({ playing: true, ended: false });
+    expect(engine.clock.position).toBe(0.7);
+    expect(list.play).toHaveBeenCalledTimes(1);
+    expect(instances).toHaveLength(1);
+  } finally {
+    engine.close();
+    platform.restore();
+    jest.useRealTimers();
+  }
+});
+
+test.each([true, false])('reopening the current ID preserves native state and queue when playing=%s', playing => {
+  const { engine, instances } = setup();
+  try {
+    engine.select(ids, 'b', true, 'playlist');
+    const [list] = instances;
+    list.event({ ...list.currentStatus, playing, currentTime: 37 });
+    const state = engine.state;
+    for (const source of ['library', 'playlist', 'queue']) {
+      engine.select(['b'], 'b', false, source);
+    }
+    expect(engine.state).toBe(state);
+    expect(state).toMatchObject({ playing, repeat: 'all', order: ['b', 'a'], shuffled: true });
+    expect(engine.clock.position).toBe(37);
+    expect(list.seekTo).not.toHaveBeenCalled();
+    expect(list.pause).not.toHaveBeenCalled();
+    expect(list.play).toHaveBeenCalledTimes(1);
+    expect(instances).toHaveLength(1);
+    engine.select(ids, 'a', false);
+    expect(engine.state).toMatchObject({ current: 'a', repeat: 'none' });
+    expect(instances[1].play).toHaveBeenCalledTimes(1);
+  } finally { engine.close(); }
+});
+
+test.each([[false, ids], [true, ids], [false, ['a']]])(
+  'native playlist wrap resyncs the clock and metadata (shuffle=%s, tracks=%j)', (shuffle, tracks) => {
+    const { engine, instances } = setup();
+    isRunningInExpoGo.mockReturnValue(false);
+    try {
+      engine.select(tracks, 'a', shuffle, 'playlist');
+      const [list] = instances;
+      expect(list.loop).toBe('all');
+      engine.setForeground(false);
+      list.currentIndex = tracks.length - 1;
+      list.event({ ...list.currentStatus, currentTime: 99, playing: true });
+      list.event({ ...list.currentStatus, currentTime: 100, didJustFinish: true });
+      list.currentIndex = 0;
+      list.snapshot = { ...list.snapshot, playing: true, currentTime: 1 };
+      engine.setForeground(true);
+      expect(engine.state).toMatchObject({ current: 'a', playing: true, ended: false, order: tracks });
+      expect(activeLine([{ timeMs: 0 }, { timeMs: 4000 }], engine.clock.position, 0)).toBe(0);
+      expect(engine.clock.position).toBe(1);
+      if (tracks.length > 1) expect(list.updateLockScreenMetadata).toHaveBeenLastCalledWith(
+        expect.objectContaining({ title: 'a' }));
+      expect(instances).toHaveLength(1);
+    } finally { engine.close(); }
+  });
+
+test('explicit One and Off override playlist default across selections and restart', () => {
+  const { engine, db } = setup();
+  engine.select(ids, 'a', false, 'playlist');
+  engine.repeat();
+  engine.select(ids, 'b', false, 'playlist');
+  expect(engine.native.loop).toBe('single');
+  engine.repeat();
+  engine.close();
+  const { engine: restored } = setup(db.save.mock.calls.at(-1)[1]);
+  try {
+    restored.select(ids, 'a', false, 'playlist');
+    expect(restored.native.loop).toBe('none');
+  } finally { restored.close(); }
+});
