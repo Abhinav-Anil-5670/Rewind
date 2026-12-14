@@ -1,5 +1,5 @@
 {
   "platforms": ["apple", "android"],
   "apple": { "modules": ["RewindFolderModule"] },
-  "android": { "modules": ["app.rewind.folder.RewindFolderModule"] }
+  "android": { "modules": ["app.rewind.folder.RewindFolderModule", "app.rewind.folder.RewindClickModule"] }
 }

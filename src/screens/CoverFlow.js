@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -6,7 +6,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { scheduleOnRN } from 'react-native-worklets';
 import Artwork from '../components/Artwork';
 
-function Sleeve({ album, position, index, size, retro, reduced }) {
+const Sleeve = memo(function Sleeve({ album, position, index, size, retro, reduced }) {
   const motion = useAnimatedStyle(() => {
     const d = index - position.get();
     const turn = Math.max(-1, Math.min(1, d));
@@ -20,7 +20,7 @@ function Sleeve({ album, position, index, size, retro, reduced }) {
   return <Animated.View pointerEvents="none" style={[styles.sleeve, { width: size, height: size }, motion]}>
     <Artwork album={album} retro={retro} size={size} />
   </Animated.View>;
-}
+});
 
 export default function CoverFlow({ albums, index, changeIndex, openAlbum, width, finish, retro, reduced }) {
   const [height, setHeight] = useState(160);
@@ -43,8 +43,9 @@ export default function CoverFlow({ albums, index, changeIndex, openAlbum, width
       'worklet';
       const projected = cursor.get() - Math.max(-0.6, Math.min(0.6, e.velocityX / 1400));
       const next = e.canceled ? index : Math.max(0, Math.min(last, Math.round(projected)));
-      cursor.set(withTiming(next, { duration: reduced ? 0 : 170 }));
-      if (!e.canceled) scheduleOnRN(changeIndex, next);
+      // A committed selection already animates through the index effect.
+      if (next === index) cursor.set(withTiming(next, { duration: reduced ? 0 : 170 }));
+      else scheduleOnRN(changeIndex, next);
     },
   });
 

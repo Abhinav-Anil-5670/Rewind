@@ -30,15 +30,15 @@ export function stackReducer(stack, event) {
         }
       });
     }
-    case 'query': return [...stack.slice(0, -1), { ...current, query: event.query, index: 0, selected: undefined }];
+    case 'query': return [...stack.slice(0, -1), { ...current, query: event.query, viewport: undefined, reveal: {}, index: 0, selected: undefined }];
     case 'home': return stack.slice(0, 1);
     case 'back': return stack.length > 1 ? stack.slice(0, -1) : stack;
-    case 'open': return [...stack.slice(0, -1), { ...current, index: event.index, selected: event.selected }, event.frame];
+    case 'open': return [...stack.slice(0, -1), { ...current, index: event.index, selected: event.selected, viewport: event.viewport }, event.frame];
     case 'select': {
       const start = current.selected ? event.ids?.indexOf(current.selected) : -1;
       const next = event.index ?? ((start >= 0 ? start : current.index) + event.steps);
       const index = Math.max(0, Math.min(event.count - 1, next));
-      return [...stack.slice(0, -1), { ...current, index, selected: event.ids?.[index] }];
+      return [...stack.slice(0, -1), { ...current, index, selected: event.ids?.[index], reveal: event.wheel ? {} : current.reveal }];
     }
     default: return stack;
   }

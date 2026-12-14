@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
-import { createAudioPlayer } from 'expo-audio';
+import { useWheelSound } from '../audio/useWheelSound';
 import { openDatabaseAsync } from 'expo-sqlite';
 import { repository } from '../db/library';
 import { Playback } from '../audio/engine';
@@ -29,29 +29,7 @@ export function useLibrary() {
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const click = useRef(null);
-  const sound = session?.settings.wheelSound;
-  useEffect(() => {
-    if (!sound) return;
-    try {
-      // A short click should not keep audio focus after music is paused.
-      const player = createAudioPlayer(require('../../assets/wheel-click.wav'));
-      player.volume = 0.22;
-      click.current = player;
-      return () => {
-        click.current = null;
-        player.remove();
-        player.release();
-      };
-    } catch { message('Wheel sound is unavailable.'); }
-  }, [sound]);
-  const playClick = useCallback(() => {
-    const player = click.current;
-    if (player?.isLoaded) player.seekTo(0).then(() => {
-      if (click.current === player) player.play();
-    }).catch(() => {});
-  }, []);
-
+  const playClick = useWheelSound(session?.settings.wheelSound);
   const [scanProgress, setScanProgress] = useState(null);
   const scanning = useRef(false);
   const busy = useRef(false);
@@ -72,7 +50,7 @@ export function useLibrary() {
       const saved = await db.read('settings');
       const catalog = buildCatalog(tracks);
       const settings = {
-        wheelSound: saved?.wheelSound === true,
+        wheelSound: saved?.wheelSound !== false,
         theme: Object.hasOwn(finishes, saved?.theme) ? saved.theme : 'Silver',
         haptics: saved?.haptics !== false, welcomed: saved?.welcomed === true || !!tracks.length,
       };
@@ -238,7 +216,7 @@ export function useLibrary() {
         replaceCatalog([]);
         engine.load(restoreQueue(null, new Map()), false);
         setSession(previous => ({ ...previous, lists: [{ id: 1, name: 'Favorites', ids: [] }],
-          settings: { theme: 'Silver', haptics: true, welcomed: false, wheelSound: false } }));
+          settings: { theme: 'Silver', haptics: true, welcomed: false, wheelSound: true } }));
         let failed = false;
         for (const track of catalog.tracks) {
           try { await cleanFiles(track, db); } catch { failed = true; }

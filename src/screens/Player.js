@@ -18,8 +18,10 @@ import NowPlaying from './NowPlaying';
 import LibraryEditor from './LibraryEditor';
 import { LibraryInfo, SearchBox } from './LibraryInfo';
 import { useLibraryActions } from './useLibraryActions';
+import { adjustmentSteps } from '../audio/clicks';
 import { formatTime } from '../audio/listening';
 
+const emptyPlayback = {};
 const idle = () => () => {};
 const noClock = () => null;
 
@@ -63,6 +65,7 @@ function Ready() {
   const [stack, dispatch] = useReducer(stackReducer, [frame()]);
   const [seekMode, setSeekMode] = useState(false);
   const [backward, setBackward] = useState(false);
+  const menu = useRef(null);
   const lastTick = useRef(0);
   const reduced = useReducedMotion();
   const route = settings.welcomed ? stack[stack.length - 1] : { ...stack[0], page: 'Welcome', title: 'Welcome' };
@@ -75,9 +78,15 @@ function Ready() {
   const showFolder = ['Settings', 'Music', 'Home', 'Welcome'].includes(page);
   const folder = showFolder && musicFolder?.folder;
   const job = showFolder && musicFolder?.job;
-  const rows = useMemo(() => menuRows({ page, id, listId, query, fromPlayer }, settings, catalog, playback,
-    session.lists, statsClock ? totals : undefined, scanProgress, { folder, job }),
-  [page, id, listId, query, fromPlayer, settings, catalog, playback, session.lists, statsClock, totals, scanProgress, folder, job]);
+  // Playback changes affect the marker, not the contents of browsing lists.
+  const { current, order, shuffled, repeat } = playback;
+  const menuPlayback = useMemo(() => ({ current, order, shuffled, repeat }),
+    [current, order, shuffled, repeat]);
+  const transport = ['Track', 'Playback', 'Queue', 'Playlists'].includes(page) ? menuPlayback : emptyPlayback;
+  const scanLabel = page === 'Settings' ? scanProgress : null;
+  const rows = useMemo(() => menuRows({ page, id, listId, query, fromPlayer }, settings, catalog, transport,
+    session.lists, statsClock ? totals : undefined, scanLabel, { folder, job }),
+  [page, id, listId, query, fromPlayer, settings, catalog, transport, session.lists, statsClock, totals, scanLabel, folder, job]);
   const flow = page === 'Cover Flow' && albums.length > 0;
   const track = byId.get(playback.current);
   const lyrics = page === 'Lyrics' && !!track;
@@ -85,7 +94,8 @@ function Ready() {
   const now = page === 'Now Playing' && !!track;
   const ids = useMemo(() => (flow ? albums : rows).map(item => item.id), [flow, albums, rows]);
   const count = ids.length;
-  const storedIndex = ids.indexOf(route.selected);
+  const positions = useMemo(() => new Map(ids.map((key, i) => [key, i])), [ids]);
+  const storedIndex = positions.get(route.selected) ?? -1;
   const index = storedIndex >= 0 ? storedIndex : Math.max(0, Math.min(count - 1, route.index));
   const finish = finishes[settings.theme];
   const retro = settings.theme === 'Retro';
@@ -94,11 +104,11 @@ function Ready() {
   const featured = useMemo(() => isHome && (albums.find(album => album.tracks.includes(track)) ?? albums[0]),
     [isHome, albums, track]);
 
-  const tick = useCallback(() => {
+  const tick = useCallback((clicks = 0) => {
+    if (clicks) playClick?.(clicks);
     const time = Date.now();
     if (time - lastTick.current >= 45) {
       lastTick.current = time;
-      playClick?.();
       if (settings.haptics) Haptics.selectionAsync().catch(() => {});
     }
   }, [playClick, settings.haptics]);
@@ -124,7 +134,7 @@ function Ready() {
     Keyboard.dismiss();
     setBackward(false);
     setSeekMode(false);
-    dispatch({ type: 'open', frame: destination, index: i, selected: ids[i] });
+    dispatch({ type: 'open', frame: destination, index: i, selected: ids[i], viewport: menu.current?.snapshot() });
   }
   function openAlbum(i) {
     const album = albums[i];
@@ -184,14 +194,26 @@ function Ready() {
     if (progress) return;
     if (now || lyrics) {
       const clock = engine.getClock();
-      if (lyrics && lyricAction.current?.turn(steps)) return tick();
-      if (lyrics || seekMode) engine.seek(clock.position + steps * 5);
-      else engine.volume(engine.getState().volume + steps * 0.05);
-      tick();
+      const tuning = lyrics ? lyricAction.current?.turn(steps) : null;
+      if (typeof tuning === 'number') {
+        if (tuning) tick(tuning);
+        return;
+      }
+      const seek = lyrics || seekMode;
+      const value = seek ? clock.position : engine.getState().volume;
+      const unit = seek ? 5 : 0.05;
+      const changes = adjustmentSteps(value, steps, unit, 0, seek ? clock.duration : 1);
+      if (!changes) return;
+      if (seek) engine.seek(value + steps * unit);
+      else engine.volume(value + steps * unit);
+      tick(changes);
     } else if (count) {
       if (page === 'Search') Keyboard.dismiss();
-      if (Math.max(0, Math.min(count - 1, index + steps)) !== index) tick();
-      dispatch({ type: 'select', steps, count, ids });
+      const start = menu.current?.wheelStart() ?? index;
+      const next = Math.max(0, Math.min(count - 1, start + steps));
+      menu.current?.moveTo(next);
+      if (next !== start) tick(Math.abs(next - start));
+      dispatch({ type: 'select', index: next, count, ids, wheel: true });
     }
   }
   function keyPress(key) {
@@ -260,7 +282,7 @@ function Ready() {
         <Text style={[styles.welcome, { color }]}>{folderHelp} Originals stay untouched.</Text>
       </ScrollView>}
       {!!count && <View style={styles.body}>
-        <MenuList rows={rows} index={index} activate={activate} onOptions={options} current={playback.current}
+        <MenuList menuRef={menu} viewport={route.viewport} reveal={route.reveal} rows={rows} index={index} activate={activate} onOptions={options} current={playback.current}
           finish={finish} reduced={reduced} compact={isHome} retro={retro} />
         {isHome && featured && width >= 250 * fontScale && height >= 175 * fontScale &&
           <HomeSleeve width={width} height={height} album={featured}
