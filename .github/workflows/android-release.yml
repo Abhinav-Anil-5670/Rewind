@@ -1,0 +1,111 @@
+name: Android release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: rewind-android-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'Abhinav-Anil-5670/Rewind' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+      - name: Install EAS CLI and block Android key generation
+        run: |
+          npm install --prefix "$RUNNER_TEMP/eas" eas-cli@27.11.0
+          cli="$RUNNER_TEMP/eas/node_modules/eas-cli"
+          # In this CLI --freeze-credentials alone does not guard Android.
+          # Disable the missing-key fallback in this disposable install only.
+          actions="$cli/build/credentials/android/actions"
+          grep -Fq 'new CreateKeystore_1.CreateKeystore' "$actions/SetUpBuildCredentials.js"
+          test -f "$actions/CreateKeystore.js"
+          echo 'exports.CreateKeystore = class { constructor() { throw Error("Existing Android keystore required") } }' > "$actions/CreateKeystore.js"
+          echo "$RUNNER_TEMP/eas/node_modules/.bin" >> "$GITHUB_PATH"
+
+      - name: Link existing project and wait for signed preview
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
+        run: |
+          test -n "$EXPO_TOKEN"
+          [[ "$EAS_PROJECT_ID" =~ ^[[:xdigit:]]{8}(-[[:xdigit:]]{4}){3}-[[:xdigit:]]{12}$ ]]
+          eas init --id "$EAS_PROJECT_ID" --non-interactive
+          jq -e --arg id "$EAS_PROJECT_ID" '
+            .expo.extra.eas.projectId == $id and .expo.android.package == "app.rewind.player"
+          ' app.json > /dev/null
+          eas build --platform android --profile preview --non-interactive \
+            --freeze-credentials --wait --json > "$RUNNER_TEMP/build.json"
+
+      - name: Download and verify APK
+        run: |
+          url=$(jq -er --arg sha "$GITHUB_SHA" '
+            select(length == 1) | .[0] |
+            select(.status == "FINISHED" and .platform == "ANDROID" and
+                   .buildProfile == "preview" and .gitCommitHash == $sha) |
+            (.artifacts.applicationArchiveUrl // .artifacts.buildUrl) |
+            select(startswith("https://"))
+          ' "$RUNNER_TEMP/build.json")
+          curl --fail --silent --location --proto '=https' --retry 3 "$url" -o Rewind.apk
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+          unzip -tq Rewind.apk
+          "$tools/apksigner" verify Rewind.apk
+          "$tools/aapt" dump badging Rewind.apk > "$RUNNER_TEMP/badging"
+          grep -Fq "package: name='app.rewind.player' " "$RUNNER_TEMP/badging"
+          grep -Fq "versionName='$(jq -r .expo.version app.json)'" "$RUNNER_TEMP/badging"
+          sha256sum Rewind.apk > Rewind.apk.sha256
+
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: android-${{ github.run_attempt }}
+          path: |
+            Rewind.apk
+            Rewind.apk.sha256
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+      - run: sha256sum --check Rewind.apk.sha256
+      - name: Publish Android pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="android-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:7}"
+          gh release create "$tag" Rewind.apk Rewind.apk.sha256 \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Rewind Android preview · ${GITHUB_SHA:0:7}" \
+            --prerelease --latest=false --generate-notes \
+            --notes "Built from [$GITHUB_SHA]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA)."

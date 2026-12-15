@@ -4,9 +4,23 @@
 
 # Rewind
 
+**[Download Rewind for Android · v1.0.0](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.0.0)** · [All releases and previews](https://github.com/Abhinav-Anil-5670/Rewind/releases)
+
+[![Android release](https://github.com/Abhinav-Anil-5670/Rewind/actions/workflows/android-release.yml/badge.svg?branch=main)](https://github.com/Abhinav-Anil-5670/Rewind/actions/workflows/android-release.yml)
+
 Rewind is an offline-first music player built around an iPod-inspired click wheel. Choose a folder of music you own, turn the wheel to browse your albums, and press the center to play. The library, covers, playlists and listening history stay on your device.
 
 Built with **React Native, Expo and JavaScript**. No account, streaming subscription or server is required to listen.
+
+## Install on Android
+
+1. Open the stable download above and choose the **.apk** file under **Assets**.
+2. Open the APK. If Android prompts you, allow installation from the browser or file manager you used. Tap **Install** and turn that permission off afterward.
+3. Open Rewind and select a folder of your own music. The APK runs without Expo Go or a development server.
+
+**v1.0.0 is the latest stable release.** Automated pre-releases are test builds. They share the stable app’s package and signing identity, so a preview can update your installed copy. Android may block downgrades. Use a separate device if you want to keep stable installed.
+
+For previews, download both assets into one directory and run `sha256sum -c Rewind.apk.sha256` (macOS users can run `shasum -a 256 -c Rewind.apk.sha256`). Install only if the check passes.
 
 ## Listening with Rewind
 
@@ -24,11 +38,13 @@ Built with **React Native, Expo and JavaScript**. No account, streaming subscrip
 | Left, right and bottom | Previous, next and play/pause |
 | Lyrics | Turn to seek. Press center to adjust timing in 100 ms steps |
 
-## Run locally
+## Build from source
 
-Use Node.js 24 and npm. The exact development version is in [.nvmrc](.nvmrc). From the repository root, run the following commands. The first two are optional if you already have the matching Node version.
+Use Node.js 24 and npm. The exact development version is in [.nvmrc](.nvmrc). Skip the clone and directory change if you are already in the repository root. The two nvm commands are optional if you already have the matching Node version.
 
 ```sh
+git clone https://github.com/Abhinav-Anil-5670/Rewind.git
+cd Rewind
 nvm install
 nvm use
 npm ci
@@ -56,7 +72,27 @@ npx expo run:ios --device
 
 The Expo CLI generates native projects on first run. To check Android without Metro, use `npx expo run:android --variant release --device` on a configured build host. Test on a separate device or emulator if you already have a differently signed copy installed.
 
-The [EAS profiles](eas.json) include an internal Android preview APK. This checkout has no linked EAS project or signing credentials. For an independent distribution, choose your own application identifiers and link your own Expo project with `npx eas-cli init`. Local development does not require an EAS account.
+Local development requires no Expo account. Local builds use a different signing key from the published APK.
+
+## Android release automation
+
+The [Android release workflow](.github/workflows/android-release.yml) runs on pushes to `main` or from **Actions → Android release → Run workflow** with `main` selected. Only this repository’s main branch can build and publish. Pull requests do not trigger it. One run proceeds at a time. When several pushes arrive, the newest pending run replaces the previous pending run.
+
+1. A read-only job installs Node from `.nvmrc`, runs `npm ci`, then runs ESLint and Jest. A failure stops the workflow before Expo authentication.
+2. The runner links the checkout to the existing EAS project and waits for the [preview profile](eas.json) to produce a standalone APK. EAS manages the increasing Android versionCode separately from the visible app version. The pinned CLI’s Android key creation fallback is disabled on the runner. Recheck that guard before upgrading the CLI.
+3. The job checks the build status and source commit, downloads the APK, verifies its ZIP integrity, signature, package and version, then computes SHA-256.
+4. A separate job verifies the checksum and uses its temporary GitHub token with `contents: write` to publish both files. Each pre-release points to the tested commit, includes generated notes and uses a tag like `android-<run-id>-<attempt>-<short-sha>`. Automated releases never claim the **Latest** label.
+
+### Maintainer configuration
+
+Under **Settings → Secrets and variables → Actions**, configure the following.
+
+| Type | Name | Purpose |
+| --- | --- | --- |
+| Secret | `EXPO_TOKEN` | Developer access to the existing Expo owner account, available only during linking and building |
+| Variable | `EAS_PROJECT_ID` | UUID of the existing Rewind project |
+
+Keep the existing default Android keystore for `app.rewind.player` in EAS Credentials. Keep `EXPO_PUBLIC_LRCLIB_PROJECT_URL` in the EAS preview environment. Keep project linkage and signing material out of Git. Restrict writes to `main` and review workflow changes before merging.
 
 ## Architecture
 
