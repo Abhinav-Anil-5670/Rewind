@@ -515,3 +515,38 @@ test('explicit One and Off override playlist default across selections and resta
     expect(restored.native.loop).toBe('none');
   } finally { restored.close(); }
 });
+
+test('unchanged shuffle order and repeat changes retain the native session and playhead', () => {
+  const { engine, instances } = setup();
+  engine.select(['a'], 'a', false, 'playlist');
+  const [list] = instances;
+  list.event({ ...list.currentStatus, currentTime: 36, playing: true });
+  engine.shuffle();
+  engine.repeat();
+  expect(engine.state).toMatchObject({ repeat: 'single', shuffled: true, current: 'a', playing: true });
+  expect(engine.clock.position).toBe(36);
+  expect(instances).toHaveLength(1);
+  engine.close();
+});
+
+test.each([false, true])('seeking and changing shuffle order preserve track and play intent (playing=%s)', async playing => {
+  const { engine, instances } = setup({ original: ids, order: ids, current: 'b' });
+  try {
+    await engine.start();
+    const [list] = instances;
+    Object.assign(list.snapshot, { currentTime: 14, playing });
+    list.event(list.currentStatus);
+    await engine.seek(27.3);
+    expect(engine.state).toMatchObject({ playing, current: 'b', order: ids });
+    expect(list.play).not.toHaveBeenCalled();
+    expect(list.pause).not.toHaveBeenCalled();
+    engine.shuffle();
+    await Promise.resolve();
+    expect(engine.state).toMatchObject({ current: 'b', original: ids, order: ['b', 'a'], shuffled: true });
+    expect(instances[1].seekTo).toHaveBeenCalledWith(27.3);
+    expect(instances[1].play).toHaveBeenCalledTimes(playing ? 1 : 0);
+    expect(engine.clock.position).toBeCloseTo(27.3);
+  } finally {
+    engine.close();
+  }
+});

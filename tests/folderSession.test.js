@@ -42,10 +42,12 @@ test('scan publishes early, permits playlist edits and keeps committed discoveri
     await waitFor(() => expect(result.current.session).toBeTruthy());
     await act(async () => { await result.current.musicFolder.select(); });
     expect(result.current.musicFolder.folder).toBeNull();
+    expect(result.current.session.settings.touchSetup).toBe(false);
     let scan;
     await act(async () => { scan = result.current.musicFolder.select(); });
     await waitFor(() => expect(result.current.session.catalog.songs).toHaveLength(1));
-    expect(result.current.musicFolder.job).toBeTruthy();
+    expect(result.current.musicFolder.job.initial).toBe(true);
+    expect(result.current.session.settings).toMatchObject({ welcomed: true, touchSetup: true });
     await act(async () => { await result.current.change('create', { name: 'Mix', trackId: 'a' }); });
     await act(async () => { await result.current.change('add', { id: 1, trackId: 'a' }); });
     await act(async () => {
@@ -80,5 +82,32 @@ test('wheel volume defaults to full and persists independently of the switch', a
   const second = await renderHook(() => useLibrary());
   await waitFor(() => expect(second.result.current.session?.settings).toMatchObject({ wheelVolume: 70, wheelSound: false }));
   await second.unmount();
+  sql.close();
+});
+
+test('upgrade defaults to touch, interrupted setup and a confirmed wheel-only choice survive restarts', async () => {
+  const sql = new DatabaseSync(':memory:');
+  openDatabaseAsync.mockResolvedValue({ ...adapter(sql), closeAsync: async () => {} });
+  async function boot() {
+    const view = await renderHook(() => useLibrary());
+    await waitFor(() => expect(view.result.current.session).toBeTruthy());
+    return view;
+  }
+  const old = await boot();
+  await old.result.current.session.db.save('settings', { welcomed: true, theme: 'Retro' });
+  await old.unmount();
+  const upgraded = await boot();
+  expect(upgraded.result.current.session.settings).toMatchObject({ touchscreen: true, touchSetup: false, theme: 'Retro' });
+  await upgraded.result.current.session.db.save('settings', { welcomed: true, touchSetup: true });
+  await upgraded.unmount();
+  const pending = await boot();
+  expect(pending.result.current.session.settings.touchSetup).toBe(true);
+  await act(async () => pending.result.current.configure({ touchscreen: false, touchSetup: false }));
+  await act(async () => pending.result.current.configure({ theme: 'Midnight' }));
+  await pending.result.current.session.db.read('settings');
+  await pending.unmount();
+  const restored = await boot();
+  expect(restored.result.current.session.settings).toMatchObject({ touchscreen: false, touchSetup: false, theme: 'Midnight' });
+  await restored.unmount();
   sql.close();
 });

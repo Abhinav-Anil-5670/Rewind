@@ -20,11 +20,11 @@ export function createLimiter() {
   return (signal, task) => {
     const run = tail.then(async () => {
       if (signal.aborted) return;
-      if (Date.now() < blocked) throw new Error('Retry later');
+      if (Date.now() < blocked) throw Object.assign(new Error('Retry later'), { status: 429 });
       const delay = next - Date.now();
       if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
       if (signal.aborted) return;
-      if (Date.now() < blocked) throw new Error('Retry later');
+      if (Date.now() < blocked) throw Object.assign(new Error('Retry later'), { status: 429 });
       try {
         return await task(seconds => {
           blocked = Math.max(blocked, Date.now() + seconds * (1000 + Math.random() * 300));
@@ -66,7 +66,7 @@ async function lookup(track, duration, signal, request, project, defer) {
     defer(Math.max(1, seconds));
   }
   if (signal.aborted) return null;
-  if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) throw new Error('API error');
+  if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) throw Object.assign(new Error('API error'), { status: response.status });
   const data = await response.json();
   if (!data || typeof data.trackName !== 'string') throw new Error('Invalid record');
   return matches(data, track, duration) ? data : null;

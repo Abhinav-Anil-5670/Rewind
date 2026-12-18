@@ -66,24 +66,31 @@ function Ready() {
   const [seekMode, setSeekMode] = useState(false);
   const [backward, setBackward] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
+  const editorRef = useRef(null);
+  const infoRef = useRef(null);
+  const searchInput = useRef(null);
   const menu = useRef(null);
   const lastTick = useRef(0);
   const reduced = useReducedMotion();
-  const route = settings.welcomed ? stack[stack.length - 1] : { ...stack[0], page: 'Welcome', title: 'Welcome' };
+  const preparing = settings.touchSetup && musicFolder?.job?.initial;
+  const setup = settings.touchSetup && !preparing && !progress;
+  const touchscreen = setup || settings.touchscreen !== false;
+  const intro = !settings.welcomed ? 'Welcome' : preparing ? 'Scanning' : setup ? 'Touch Setup' : null;
+  const route = intro ? { ...stack[0], page: intro, title: setup ? 'Controls' : intro } : stack[stack.length - 1];
   const { page } = route;
   const stats = page === 'Listening Stats';
   const info = page === 'Storage' || page === 'About';
   const statsClock = useSyncExternalStore(stats ? engine.subscribeClock : idle, stats ? engine.getClock : noClock);
   const totals = engine.listening?.totals;
   const { id, listId, query, fromPlayer } = route;
-  const showFolder = ['Settings', 'Music', 'Home', 'Welcome'].includes(page);
+  const showFolder = ['Scanning', 'Settings', 'Music', 'Home', 'Welcome'].includes(page);
   const folder = showFolder && musicFolder?.folder;
   const job = showFolder && musicFolder?.job;
   // Playback changes affect the marker, not the contents of browsing lists.
   const { current, order, shuffled, repeat } = playback;
   const menuPlayback = useMemo(() => ({ current, order, shuffled, repeat }),
     [current, order, shuffled, repeat]);
-  const transport = ['Track', 'Playback', 'Queue', 'Playlists'].includes(page) ? menuPlayback : emptyPlayback;
+  const transport = ['Track', 'Playback', 'Playback Options', 'Queue', 'Playlists'].includes(page) ? menuPlayback : emptyPlayback;
   const scanLabel = page === 'Settings' ? scanProgress : null;
   const rows = useMemo(() => menuRows({ page, id, listId, query, fromPlayer }, settings, catalog, transport,
     session.lists, statsClock ? totals : undefined, scanLabel, { folder, job }),
@@ -137,7 +144,9 @@ function Ready() {
   }, []);
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (editorRef.current) { editorRef.current.back(); return true; }
       if (progress) { cancelImport(); return true; }
+      if (lyricAction.current?.cancel()) return true;
       if (stack.length < 2) return false;
       back();
       return true;
@@ -146,6 +155,10 @@ function Ready() {
   }, [stack.length, back, progress, cancelImport]);
 
   const actions = useLibraryActions(route, back, dispatch);
+  function finishSetup(enabled) {
+    dispatch({ type: 'reset' });
+    configure({ touchSetup: false, touchscreen: enabled });
+  }
   function open(destination, i = index) {
     Keyboard.dismiss();
     setAdjusting(false);
@@ -186,6 +199,14 @@ function Ready() {
     if (row.track && !row.action) return pickSong(row, i);
     if (page !== 'Welcome') dispatch({ type: 'select', index: i, count, ids });
     switch (row.action) {
+      case 'trackActions':
+        if (track) open(frame('Track', track.id, track.title), i);
+        return;
+      case 'enableTouch': return finishSetup(true);
+      case 'wheelOnly': return finishSetup(false);
+      case 'touchscreen': return configure({ touchscreen: !touchscreen });
+      case 'searchInput': return searchInput.current?.focus();
+      case 'clearSearch': return dispatch({ type: 'query', query: '' });
       case 'lyrics': return dispatch({ type: 'lyrics' });
       case 'options': return options(i);
       case 'chooseFolder': return musicFolder.select();
@@ -211,6 +232,11 @@ function Ready() {
   }
   function step(steps) {
     if (progress) return;
+    if (editorRef.current || infoRef.current) {
+      const moved = (editorRef.current ?? infoRef.current).turn(steps);
+      if (moved) tick(moved);
+      return;
+    }
     if (volumeMode) {
       const value = settings.wheelVolume ?? 100;
       const changes = adjustmentSteps(value, steps, 5, 0, 100);
@@ -248,6 +274,12 @@ function Ready() {
   function keyPress(key) {
     // Only the wheel dispatches keys. Display taps share actions, never this sound.
     playClick?.(1);
+    if (editorRef.current) {
+      if (key === 'select') return editorRef.current.select();
+      if (key === 'menu' || key === 'home') return editorRef.current.back();
+      if (key === 'options') return;
+    }
+    if (key === 'menu' && lyrics && lyricAction.current?.cancel()) return;
     if (key === 'menu' && volumeMode) return setAdjusting(false);
     if (progress) {
       if (!progress.picking && ['menu', 'select', 'home'].includes(key)) cancelImport();
@@ -256,11 +288,16 @@ function Ready() {
     switch (key) {
       case 'home':
       case 'menu':
+        if (preparing) return musicFolder.rescan();
+        if (setup) return finishSetup(true);
         if (page === 'Welcome') return configure({ welcomed: true });
         if (stack.length > 1) tick();
         return back(key === 'home');
       case 'select': return activate(index);
-      case 'options': return options(index);
+      case 'options':
+        if (lyrics) return lyricAction.current?.browse();
+        if (now) return open(frame('Playback Options'));
+        return options(index);
       case 'play': return engine.toggle();
       case 'previous': return engine.skip(-1);
       case 'next': return engine.skip(1);
@@ -285,7 +322,7 @@ function Ready() {
     if (flow) return <CoverFlow albums={albums} index={index} openAlbum={openAlbum}
       changeIndex={i => { if (i !== index) tick(); dispatch({ type: 'select', index: i, count, ids }); }}
       width={width} finish={finish} retro={retro} reduced={reduced} />;
-    if (info) return <LibraryInfo storage={page === 'Storage'} catalog={catalog} finish={finish} done={() => back()} />;
+    if (info) return <LibraryInfo actionRef={infoRef} reduced={reduced} storage={page === 'Storage'} catalog={catalog} finish={finish} done={() => back()} />;
     if (!count && page !== 'Search') return <View style={styles.centered}>
       <Text style={{ color }}>{page === 'Now Playing' ? 'Nothing playing' : page === 'Queue' ? 'Queue is empty' :
         stats ? 'No listening time yet' : songs.length ? 'No songs here' : 'Your library is empty'}</Text>
@@ -298,7 +335,7 @@ function Ready() {
       </Pressable>}
     </View>;
     return <>
-      {page === 'Search' && <SearchBox query={route.query} finish={finish}
+      {page === 'Search' && <SearchBox inputRef={searchInput} query={route.query} finish={finish}
         update={query => dispatch({ type: 'query', query })} />}
       {page === 'Search' && !count && <View style={styles.centered}>
         <Text style={{ color }}>{songs.length ? 'No matching songs' : 'Your library is empty'}</Text>
@@ -306,6 +343,17 @@ function Ready() {
           <Text style={{ color }}>Import Music</Text>
         </Pressable>}
       </View>}
+      {page === 'Search' && !touchscreen && !!query && !rows.some(row => row.track) &&
+        <Text style={[styles.welcome, { color }]}>No matching songs</Text>}
+      {preparing && <Text style={[styles.welcome, { color }]}>{job.checked} checked · {job.added} added</Text>}
+      {setup && <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
+        style={{ maxHeight: '65%', flexGrow: 0 }} contentContainerStyle={{ paddingHorizontal: 11, paddingVertical: 6 }}>
+        <Text style={{ color, fontSize: 14, fontWeight: '700' }}>Would you like to enable touchscreen controls?</Text>
+        <Text style={{ color: finish.muted, fontSize: 12, marginVertical: 4 }}>{index === 0
+          ? 'Use both touchscreen controls and the click wheel.'
+          : 'Navigate using the click wheel for an authentic iPod-inspired experience.'}</Text>
+        <Text style={{ color: finish.muted, fontSize: 12 }}>You can change this anytime in Settings.</Text>
+      </ScrollView>}
       {stats && <Text style={[styles.welcome, { color }]}>
         Total listening · {formatTime([...totals.values()].reduce((sum, value) => sum + value, 0))}
       </Text>}
@@ -325,6 +373,7 @@ function Ready() {
   }
 
   function display(width, height) {
+    if (actions.editor && !touchscreen) return <LibraryEditor {...actions} finish={finish} wheelRef={editorRef} reduced={reduced} />;
     const slide = backward ? FadeInLeft : FadeInRight;
     const status = playback.error ? '!' : playback.loading ? '…' : playback.playing ? '▶' : 'Ⅱ';
     return <>
@@ -335,7 +384,7 @@ function Ready() {
           {progress ? 'Import Music' : isHome ? 'Main Menu' : page === 'Playlist' ? actions.list?.name : route.title}
         </Text>
         {track && <Text style={{ color: finish.ink }}>{status}</Text>}
-        {musicFolder?.job && <Pressable accessibilityRole="button" accessibilityLabel="Stop folder scan"
+        {!preparing && musicFolder?.job && <Pressable accessibilityRole="button" accessibilityLabel="Stop folder scan"
           onPress={musicFolder.rescan} style={styles.retry}>
           <Text style={[styles.counter, { color: finish.ink }]}>Stop · {musicFolder.job.checked}</Text>
         </Pressable>}
@@ -350,12 +399,13 @@ function Ready() {
     </>;
   }
   return <>
-    {actions.editor && <LibraryEditor {...actions} finish={finish} />}
-    <DeviceShell finish={finish} renderScreen={display}
+    {actions.editor && touchscreen && <LibraryEditor {...actions} finish={finish} />}
+    <DeviceShell touchscreen={touchscreen} finish={finish} renderScreen={display}
       renderWheel={diameter => <ClickWheel diameter={diameter} finish={finish} onStep={step} onKey={keyPress}
-        centerLabel={volumeMode ? 'Finish wheel volume' : lyrics ? 'Lyrics timing or retry' : progress ? 'Stop import' : now ? (seekMode ? 'Switch to volume' : 'Switch to seek') :
+        centerLabel={actions.editor ? 'Select editor item' : volumeMode ? 'Finish wheel volume' : lyrics ? 'Lyrics timing or retry' : progress ? 'Stop import' : now ? (seekMode ? 'Switch to volume' : 'Switch to seek') :
           info ? 'Done' : flow ? 'Open album' : undefined}
-        canSelect={!progress?.picking} canHold={now || !!rows[index]?.track} hasQueue={!!track && !progress} />} />
+        canSelect={!progress?.picking} holdLabel={now ? 'Playback Options' : lyrics ? 'Browse lyrics' : undefined}
+        canHold={!actions.editor && (now || lyrics || !!rows[index]?.track)} hasQueue={!!track && !progress} />} />
   </>;
 }
 

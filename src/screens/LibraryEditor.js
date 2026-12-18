@@ -1,13 +1,14 @@
-import { useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLibrarySession } from '../store/LibraryContext';
+import MenuList from '../components/MenuList';
 import { metadata, playlistName } from '../library/collections';
 
 const fields = { title: 'Title', artist: 'Artist', album: 'Album', genre: 'Genre', trackNumber: 'Track number' };
 const titles = { edit: 'Edit Song', create: 'New Playlist', rename: 'Rename Playlist' };
 
-export default function LibraryEditor({ editor, finish, dismiss, saved }) {
+export default function LibraryEditor({ editor, finish, dismiss, saved, wheelRef, reduced }) {
   const library = useLibrarySession();
   const { action, trackId, id } = editor;
   const { catalog, lists } = library.session;
@@ -31,6 +32,9 @@ export default function LibraryEditor({ editor, finish, dismiss, saved }) {
       setError(err.message);
     }
   }
+
+  if (wheelRef) return <WheelEditor title={titles[action]} fields={editingSong ? fields : { name: 'Playlist name' }}
+    {...{ values, finish, busy, error, dismiss, save, wheelRef, reduced }} setField={(key, text) => { setError(''); values.current[key] = text; }} />;
 
   return <Modal visible transparent animationType="none" onRequestClose={() => { if (!busy) dismiss(); }}>
     <SafeAreaView style={styles.backdrop}>
@@ -77,3 +81,49 @@ const styles = StyleSheet.create({
   input: { fontSize: 17, minHeight: 44, borderBottomWidth: 1 },
   notice: { padding: 12, fontWeight: '600' },
 });
+
+// A native Modal would cover the wheel. Keep field selection, Save and
+// Cancel on the LCD and request the OS keyboard only for the selected field.
+function WheelEditor({ title, fields, values, finish, busy, error, dismiss, save, wheelRef, reduced, setField }) {
+  const [index, select] = useState(0);
+  const [field, edit] = useState(null);
+  const rows = Object.entries(fields).map(([id, label]) => ({
+    id, title: label, subtitle: String(values.current[id] || '—'),
+  })).concat([{ id: 'save', title: busy ? 'Saving…' : 'Save' }, { id: 'cancel', title: 'Cancel' }]);
+  function activate(i) {
+    if (busy) return;
+    if (field) return edit(null);
+    const key = rows[i].id;
+    if (key === 'save') return save();
+    if (key === 'cancel') return dismiss();
+    edit(key);
+  }
+  useImperativeHandle(wheelRef, () => ({
+    turn(steps) {
+      if (busy || field) return 0;
+      const next = Math.max(0, Math.min(rows.length - 1, index + steps));
+      select(next);
+      return Math.abs(next - index);
+    },
+    select: () => activate(index),
+    back() {
+      if (!busy) {
+        if (field) edit(null);
+        else dismiss();
+      }
+    },
+  }));
+  return <View style={{ flex: 1, backgroundColor: finish.paper }}>
+    <Text accessibilityRole="header" style={[styles.heading, { padding: 9, color: finish.ink }]}>{title}</Text>
+    {!!error && <Text accessibilityRole="alert" style={{ paddingHorizontal: 9, color: finish.ink }}>{error}</Text>}
+    {field ? <View style={styles.fields}>
+      <Text style={{ color: finish.muted }}>{fields[field]}</Text>
+      <TextInput autoFocus selectTextOnFocus accessibilityLabel={fields[field]}
+        defaultValue={String(values.current[field] ?? '')} maxLength={field === 'name' ? 80 : 512}
+        keyboardType={field === 'trackNumber' ? 'numeric' : 'default'} autoCorrect={false}
+        onChangeText={text => setField(field, text)}
+        returnKeyType="done" onSubmitEditing={() => edit(null)} onBlur={() => edit(null)}
+        style={[styles.input, { color: finish.ink, borderColor: finish.rule }]} />
+    </View> : <MenuList rows={rows} index={index} reveal={index} activate={activate} finish={finish} reduced={reduced} />}
+  </View>;
+}

@@ -17,7 +17,7 @@ function Transport({ kind, ink }) {
   </View>;
 }
 
-export default function ClickWheel({ diameter, finish, onStep, onKey, canSelect, hasQueue, canHold, centerLabel = 'Select highlighted item' }) {
+export default function ClickWheel({ diameter, finish, onStep, onKey, canSelect, hasQueue, canHold, holdLabel = 'Track options', centerLabel = 'Select highlighted item' }) {
   const session = useRef(null);
   const timer = useRef(null);
   const [pressed, setPressed] = useState(null);
@@ -96,7 +96,7 @@ export default function ClickWheel({ diameter, finish, onStep, onKey, canSelect,
           </View>;
         })}
         <LinearGradient accessible accessibilityRole="button" accessibilityLabel={centerLabel}
-          accessibilityState={{ disabled: !canSelect }} accessibilityActions={canHold ? [{ name: 'activate' }, { name: 'longpress', label: 'Track options' }] : [{ name: 'activate' }]}
+          accessibilityState={{ disabled: !canSelect }} accessibilityActions={canHold ? [{ name: 'activate' }, { name: 'longpress', label: holdLabel }] : [{ name: 'activate' }]}
           onAccessibilityAction={({ nativeEvent }) => onKey(nativeEvent.actionName === 'longpress' ? 'options' : 'select')} colors={pressed === 'select' ? [...finish.center].reverse() : finish.center}
           start={{ x: 0, y: 0 }} end={{ x: 0.85, y: 1 }}
           style={[styles.hub, { left: pos(0.5, hub), top: pos(0.5, hub), width: hub, height: hub,

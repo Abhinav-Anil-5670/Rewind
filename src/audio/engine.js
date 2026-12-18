@@ -470,6 +470,12 @@ export class Playback {
   shuffle() {
     const { original, current, shuffled } = this.state;
     const order = shuffled ? original : shuffleOrder(original, current);
+    // Keep the current native session when shuffle produces the same order.
+    if (order.every((id, i) => id === this.state.order[i])) {
+      this.update({ shuffled: !shuffled });
+      this.save();
+      return;
+    }
     this.load({ ...this.state, order, shuffled: !shuffled },
       this.wantsPlayback(), this.state.ended ? 0 : this.clock.position);
   }

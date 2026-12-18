@@ -75,9 +75,10 @@ export default function NowPlaying({ engine, playback, track, finish, retro, wid
         <Text style={secondary}>{error || status + '  ·  ' + (order.indexOf(track.id) + 1) + ' of ' + order.length}</Text>
       </View>
     </Pressable>
-    <Pressable accessibilityRole="button" accessibilityHint="Or hold center and select Show Lyrics"
-      onPress={showLyrics} style={{ alignSelf: 'center', minHeight: small ? 30 : 34, justifyContent: 'center', paddingHorizontal: 14 }}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Show Lyrics" accessibilityHint="Or hold center and select Show Lyrics"
+      onPress={showLyrics} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', minHeight: small ? 30 : 34, justifyContent: 'center', paddingHorizontal: 14 }}>
       <Text style={{ color: finish.ink, fontSize: 13, fontWeight: '700' }}>Show Lyrics</Text>
+      <Text numberOfLines={1} style={{ color: finish.muted, fontSize: 10, marginLeft: 10, flexShrink: 1 }}>Hold center for options</Text>
     </Pressable>
     <Timeline engine={engine} finish={finish} compact={small} />
     <View style={[styles.tools, { borderColor: finish.rule }]}>

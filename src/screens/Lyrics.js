@@ -1,78 +1,47 @@
-import { memo, useCallback, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { getNetworkStateAsync } from 'expo-network';
 import { readEmbedded } from '../library/files';
 import { loadLyrics } from '../lyrics/service';
 import { adjustmentSteps } from '../audio/clicks';
-import { activeLine } from '../lyrics/timing';
+import LyricLines from './LyricLines';
+import { activeLine, cuePosition } from '../lyrics/timing';
 import { Timeline } from './NowPlaying';
-
-const messages = {
-  loading: 'Loading lyrics...', offline: 'No internet access', missing: 'Synchronized lyrics not found',
-  error: 'Something went wrong', instrumental: 'This track is instrumental',
-};
-
-// Keep layout measurements local. Playback ticks between boundaries never rebuild rows.
-const Lines = memo(function Lines({ cues, index, finish, reduced }) {
-  const scroll = useRef(null);
-  const touching = useRef(false);
-  const positions = useRef(new Map());
-  const [height, setHeight] = useState(0);
-  const target = Math.max(index, 0);
-  const start = Math.max(0, Math.floor(target / 64) * 64 - 16);
-  const center = useCallback(() => {
-    const row = positions.current.get(target);
-    if (touching.current || !height || !row) return;
-    scroll.current?.scrollTo({ y: Math.max(0, row.y - Math.max(0, height - row.height) / 2), animated: !reduced });
-  }, [target, height, reduced]);
-  useEffect(center, [center, start]);
-  return <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
-    ref={scroll} style={{ flex: 1 }}
-    onScrollBeginDrag={() => { touching.current = true; }}
-    onScrollEndDrag={() => { touching.current = false; }}
-    onMomentumScrollBegin={() => { touching.current = true; }}
-    onMomentumScrollEnd={() => { touching.current = false; }}
-    onLayout={e => setHeight(e.nativeEvent.layout.height)}
-    contentContainerStyle={{ paddingVertical: height / 2, paddingHorizontal: 5 }}>
-    {cues.slice(start, start + 100).map((cue, i) => {
-      const number = start + i;
-      const active = number === index;
-      return <Text key={number} accessibilityState={{ selected: active }}
-        onLayout={e => {
-          positions.current.set(number, e.nativeEvent.layout);
-          if (number === target) center();
-        }}
-        style={{ fontSize: 18, lineHeight: 24, paddingVertical: 4, fontWeight: active ? '800' : '500',
-          color: active ? finish.ink : finish.muted, opacity: Math.abs(number - index) > 1 ? 0.63 : 1 }}>
-        {cue.text || '♪'}
-      </Text>;
-    })}
-  </ScrollView>;
-});
-
-function Synced({ engine, cues, advance, finish, reduced }) {
-  const index = useSyncExternalStore(engine.subscribeClock, () => activeLine(cues, engine.getClock().position, advance));
-  return <Lines {...{ cues, index, finish, reduced }} />;
-}
 
 export default function Lyrics({ track, engine, db, finish, reduced, actionRef }) {
   const duration = useSyncExternalStore(engine.subscribeClock,
     () => Math.round(engine.getClock().duration || track.duration || 0));
-  return <LyricsPanel key={duration} {...{ duration, track, engine, db, finish, reduced, actionRef }} />;
+  return <LyricsPanel key={JSON.stringify([track.id, track.title, track.artist, track.album])} {...{ duration, track, engine, db, finish, reduced, actionRef }} />;
 }
 
 function LyricsPanel({ duration, track, engine, db, finish, reduced, actionRef }) {
-  const [tuning, setTuning] = useState(false);
+  const [mode, setMode] = useState('follow');
+  const [line, setLine] = useState(0);
+  const tuning = mode === 'timing';
+  const browsing = mode === 'browse';
+  const retrying = useRef(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [attempt, retry] = useState(0);
   const [result, setResult] = useState({ status: 'loading' });
   const { status, cues, advance } = result;
+  const lines = useMemo(() => cues?.flatMap((cue, i) => cue.text ? [i] : []) ?? [], [cues]);
+  const unavailable = ['error', 'offline', 'missing', 'limited'].includes(status);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
     loadLyrics({ refresh: attempt > 0, db, track, duration, signal, network: getNetworkStateAsync, readFile: readEmbedded })
-      .then(value => { if (!signal.aborted && value) setResult(value); })
-      .catch(() => { if (!signal.aborted) setResult({ status: 'error' }); });
+      .catch(error => ({ status: error?.status === 429 ? 'limited' : 'error' }))
+      .then(value => {
+        if (signal.aborted || !value) return;
+        retrying.current = false;
+        // Same recording refreshed in the background. Keep usable cues and
+        // any timing changes made while the request was in flight.
+        setResult(previous => {
+          if (previous.status !== 'ready') return value;
+          if (value.status !== 'ready') return previous;
+          return value.source === previous.source ? { ...value, advance: previous.advance } : value;
+        });
+      });
     return () => controller.abort();
   }, [db, track, duration, attempt]);
 
@@ -88,21 +57,47 @@ function LyricsPanel({ duration, track, engine, db, finish, reduced, actionRef }
     return () => { live = false; };
   }, [result.edited, result.source, advance, db, track.id]);
 
-  function refresh() {
-    setTuning(false);
-    setResult({ status: 'loading' });
-    retry(n => n + 1);
+  const cursor = browsing ? lines[Math.min(line, lines.length - 1)] : null;
+  function follow() { setMode('follow'); }
+  function seek(cue) {
+    if (engine.getState().current !== track.id) return;
+    const position = cuePosition(cue, advance, engine.getClock().duration);
+    if (position === null) return;
+    follow();
+    engine.seek(position);
+  }
+  function browse() {
+    if (!lines.length) return;
+    const current = activeLine(cues, engine.getClock().position, advance);
+    const start = lines.findIndex(i => i >= current);
+    setLine(start < 0 ? lines.length - 1 : start);
+    setMode('browse');
   }
   function action() {
-    if (status === 'ready') {
-      setTuning(value => !value);
-    } else if (status !== 'loading' && status !== 'instrumental') {
-      refresh();
+    if (browsing) return seek(cues[cursor]);
+    if (tuning || mode === 'manual') return follow();
+    if (status === 'ready') return setMode('timing');
+    if (unavailable && !retrying.current) {
+      retrying.current = true;
+      setResult({ status: 'loading' });
+      retry(n => n + 1);
     }
   }
   useImperativeHandle(actionRef, () => ({
     select: action,
+    browse,
+    cancel() {
+      if (mode === 'follow') return false;
+      follow();
+      return true;
+    },
     turn: steps => {
+      if (browsing) {
+        const next = Math.max(0, Math.min(lines.length - 1, line + steps));
+        setLine(next);
+        return Math.abs(next - line);
+      }
+      if (mode === 'manual') follow();
       if (!tuning || status !== 'ready') return false;
       const count = adjustmentSteps(advance, steps, 100, -5000, 5000);
       if (count) adjust(steps * 100);
@@ -111,23 +106,26 @@ function LyricsPanel({ duration, track, engine, db, finish, reduced, actionRef }
   }));
   return <View style={{ flex: 1, paddingHorizontal: 11 }}>
     {status === 'ready' ? <>
-      <Synced {...{ engine, cues, advance, finish, reduced }} />
-      <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: finish.rule }}>
-        {!tuning && result.source === 'embedded' && <TimingButton label="Retry" finish={finish} press={refresh} />}
+      <LyricLines {...{ engine, cues, advance, finish, reduced, cursor, seek }}
+        manual={mode === 'manual'} onDrag={() => setMode('manual')} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-around', minHeight: 32, borderTopWidth: 1, borderColor: finish.rule }}>
+        {mode === 'follow' && <TimingButton label="Hold center · Browse" finish={finish} press={browse} />}
+        {(browsing || mode === 'manual') && <TimingButton label="Live" finish={finish} press={follow} />}
         {tuning && <TimingButton label="Later" finish={finish} press={() => adjust(-100)} />}
-        <Pressable accessibilityRole="button" accessibilityLabel={tuning ? 'Finish timing' : 'Adjust lyrics timing'}
-          accessibilityValue={{ text: advance + ' milliseconds' }} onPress={action}
+        {browsing ? <TimingButton label="Seek here" finish={finish} press={action} /> :
+          <Pressable accessibilityRole="button" accessibilityLabel={tuning ? 'Finish timing' : 'Adjust lyrics timing'}
+          accessibilityValue={{ text: advance + ' milliseconds' }} onPress={() => setMode(tuning ? 'follow' : 'timing')}
           style={{ flex: 1, minHeight: 32, justifyContent: 'center' }}>
           <Text style={{ fontSize: 12, fontWeight: '600', color: finish.ink, textAlign: 'center' }}>
             {saveFailed ? 'Unsaved' : tuning ? 'Done' : 'Timing'} · {advance > 0 ? '+' : ''}{advance} ms
           </Text>
-        </Pressable>
+        </Pressable>}
         {tuning && <TimingButton label="Earlier" finish={finish} press={() => adjust(100)} />}
       </View>
     </> : <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>
-      <Text accessibilityLiveRegion="polite" style={{ color: finish.ink, textAlign: 'center' }}>{messages[status]}</Text>
-      {['error', 'offline', 'missing'].includes(status) &&
+      <Text accessibilityLiveRegion="polite" style={{ color: finish.ink, textAlign: 'center' }}>{status === 'loading' ? 'Loading lyrics...' : status === 'instrumental' ? 'This track is instrumental' : "Couldn't get lyrics"}</Text>
+      {unavailable &&
         <Pressable accessibilityRole="button" onPress={action} style={{ padding: 14 }}>
           <Text style={{ color: finish.ink, fontWeight: '700' }}>Retry</Text>
         </Pressable>}
@@ -138,7 +136,7 @@ function LyricsPanel({ duration, track, engine, db, finish, reduced, actionRef }
 
 function TimingButton({ label, finish, press }) {
   return <Pressable accessibilityRole="button" onPress={press}
-    style={{ minWidth: 50, alignItems: 'center', justifyContent: 'center' }}>
+    style={{ minWidth: 50, minHeight: 32, flexShrink: 1, alignItems: 'center', justifyContent: 'center' }}>
     <Text style={{ color: finish.ink, fontSize: 13 }}>{label}</Text>
   </Pressable>;
 }

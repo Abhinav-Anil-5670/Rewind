@@ -64,6 +64,10 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
   const favorite = lists.find(item => item.id === FAVORITES)?.ids.includes(route.id);
   const position = list?.ids.indexOf(route.id) ?? -1;
   switch (route.page) {
+    case 'Scanning': return [action('scanFolder', 'Stop Scan')];
+    case 'Touch Setup': return [
+      action('enableTouch', 'Enable touchscreen'), action('wheelOnly', 'Click wheel only'),
+    ];
     case 'Welcome': return [choose, importRow, { id: 'skip', title: 'Skip for now', action: 'skip' }];
     case 'Home': return [
       ...pages(['Music', 'Cover Flow', 'Playlists', 'Now Playing']),
@@ -80,7 +84,12 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
     case 'Album': return trackLinks(albums.find(a => a.id === route.id)?.tracks ?? []);
     case 'Songs': return trackLinks(songs);
     case 'Recently Added': return trackLinks(tracks);
-    case 'Search': return trackLinks(search(songs, route.query ?? '')).map(row => ({ ...row, subtitle: row.track.artist }));
+    case 'Search': {
+      const results = trackLinks(search(songs, route.query ?? '')).map(row => ({ ...row, subtitle: row.track.artist }));
+      if (settings.touchscreen !== false) return results;
+      return [action('searchInput', 'Enter search'), ...(route.query ? [action('clearSearch', 'Clear search')] : []),
+        ...results, ...(!songs.length ? [importRow] : [])];
+    }
     case 'Playlists': return [
       action('create', 'New Playlist'),
       ...lists.map(item => ({ ...link('Playlist', item.id, item.name), id: 'list-' + item.id, detail: String(item.ids.length) })),
@@ -107,10 +116,13 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
         ...row, detail: formatTime(totals.get(row.id)),
       }));
     case 'Queue': return trackLinks(order.map(id => byId.get(id)).filter(Boolean));
+    case 'Playback Options':
     case 'Playback': return [
       { id: 'shuffle', title: 'Shuffle', detail: shuffled ? 'On' : 'Off', action: 'shuffle' },
       { id: 'repeat', title: 'Repeat', detail: repeatLabels[repeat], action: 'repeat' },
-      link('Queue'),
+      ...(route.page === 'Playback Options' ? [
+        action('lyrics', 'Show Lyrics'), action('trackActions', 'Track Options'),
+      ] : [link('Queue')]),
     ];
     case 'Track': return [
       ...(route.fromPlayer && route.id === current ? [action('lyrics', 'Show Lyrics')] : []),
@@ -131,6 +143,7 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
       ...(job ? [sync] : [choose, ...(folder ? [sync] : [])]),
       ...(folder ? [{ ...action('folderInfo', folder.name), subtitle: 'Music folder · Scan details' }] : []),
       { ...link('Appearance'), detail: settings.theme }, link('Playback'),
+      { ...action('touchscreen', 'Touchscreen Controls'), detail: settings.touchscreen === false ? 'Off' : 'On' },
       { id: 'haptics', title: 'Wheel haptics', detail: settings.haptics ? 'On' : 'Off', action: 'haptics' },
       { ...action('sound', 'Wheel sound'), detail: settings.wheelSound ? 'On' : 'Off' },
       { ...action('wheelVolume', 'Wheel sound volume'), value: settings.wheelVolume ?? 100, disabled: !settings.wheelSound },

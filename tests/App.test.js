@@ -104,7 +104,7 @@ test('switches finishes and toggles wheel feedback', async () => {
   }
   await tap('Back');
   await tap('Wheel haptics');
-  expect(screen.getByText('On')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Wheel haptics', value: { text: 'On' } })).toBeOnTheScreen();
 });
 
 test('search updates results, clears a miss and keeps keyboard-independent track options', async () => {
@@ -168,7 +168,13 @@ test('Settings dispatches Rescan Metadata without invoking the picker', async ()
   const pick = setup(sample, true, rescan);
   await render(<App />);
   await tap('Settings');
-  await tap('Rescan Metadata');
+  const list = screen.getByTestId('menu-list');
+  const layout = { width: 320, height: 220 };
+  await fireEvent(list, 'layout', { nativeEvent: { layout } });
+  await fireEvent(list, 'contentSizeChange', 320, 572);
+  await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 352 },
+    contentSize: { width: 320, height: 572 }, layoutMeasurement: layout } });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Rescan Metadata' }));
   expect(rescan).toHaveBeenCalledTimes(1);
   expect(pick).not.toHaveBeenCalled();
 });

@@ -22,6 +22,7 @@ export function useMusicFolder({ session, busyRef, replaceCatalog, configure }) 
   const run = useCallback(async (select, automatic = false) => {
     if (!db || engine.closed || busyRef.current) return;
     busyRef.current = true;
+    const initial = select && !session.settings.welcomed;
     const task = { cancelled: false };
     active.current = task;
     const cancelled = () => task.cancelled || engine.closed;
@@ -37,14 +38,17 @@ export function useMusicFolder({ session, busyRef, replaceCatalog, configure }) 
         await db.save('musicFolder', picked);
         target = picked;
         setFolder(picked);
-        if (!session.settings.welcomed) configure({ welcomed: true });
+        if (initial) {
+          setJob({ checked: 0, added: 0, initial });
+          configure({ welcomed: true, touchSetup: true });
+        }
       }
       if (!target || cancelled()) return;
       const known = new Map(engine.catalog.byId);
       const publish = additions => {
         if (!engine.closed) replaceCatalog([...additions.reverse(), ...engine.catalog.tracks]);
       };
-      const progress = ({ checked, added }) => setJob({ checked, added });
+      const progress = ({ checked, added }) => setJob({ checked, added, initial });
       progress({ checked: 0, added: 0 });
       const result = await scanFolder({ ...accessFolder(target), db, known, ingest: ingestSource,
         cancelled, publish, progress });

@@ -49,12 +49,16 @@ export function useLibrary() {
       const { tracks, missing, cleanupFailed, unclaimed } = await reconcile(db);
       const lists = await db.lists();
       const saved = await db.read('settings');
+      // A folder grant may have committed just before onboarding was interrupted.
+      const hasFolder = !saved?.welcomed && !!(await db.read('musicFolder'));
       const catalog = buildCatalog(tracks);
       const settings = {
+        touchscreen: saved?.touchscreen !== false,
+        touchSetup: saved?.touchSetup === true || (hasFolder && !tracks.length && !saved),
         wheelVolume: wheelLevel(saved?.wheelVolume),
         wheelSound: saved?.wheelSound !== false,
         theme: Object.hasOwn(finishes, saved?.theme) ? saved.theme : 'Silver',
-        haptics: saved?.haptics !== false, welcomed: saved?.welcomed === true || !!tracks.length,
+        haptics: saved?.haptics !== false, welcomed: saved?.welcomed === true || !!tracks.length || hasFolder,
       };
       const snapshot = await db.read('playback');
       if (!active) return;
@@ -183,7 +187,7 @@ export function useLibrary() {
       if (session.engine.closed) return;
       if (added.length || restored || duplicates || pinned) {
         replaceCatalog((await session.db.tracks()).map(resolve));
-        if (!session.settings.welcomed) configure({ welcomed: true });
+        if (!session.settings.welcomed) configure({ welcomed: true, touchSetup: true });
       }
       const summary = [cancelled.current && 'Stopped after the current file.',
         `${added.length} imported · ${duplicates} duplicate${duplicates === 1 ? '' : 's'} · ${errors.length} failed`,
@@ -218,7 +222,7 @@ export function useLibrary() {
         replaceCatalog([]);
         engine.load(restoreQueue(null, new Map()), false);
         setSession(previous => ({ ...previous, lists: [{ id: 1, name: 'Favorites', ids: [] }],
-          settings: { theme: 'Silver', haptics: true, welcomed: false, wheelSound: true, wheelVolume: 100 } }));
+          settings: { theme: 'Silver', haptics: true, welcomed: false, touchscreen: true, touchSetup: false, wheelSound: true, wheelVolume: 100 } }));
         let failed = false;
         for (const track of catalog.tracks) {
           try { await cleanFiles(track, db); } catch { failed = true; }

@@ -6,12 +6,14 @@ import { buildCatalog } from '../src/library/catalog';
 import App from '../App';
 
 let mockSlider;
+let mockWheelPan;
 jest.mock('react-native-gesture-handler', () => {
   const gestures = jest.requireActual('react-native-gesture-handler');
   return {
     ...gestures,
     usePanGesture(config) {
       if (config.failOffsetY && config.disableReanimated) mockSlider = config;
+      if (config.onTouchesDown && config.onTouchesUp) mockWheelPan = config;
       return gestures.usePanGesture(config);
     },
   };
@@ -33,21 +35,23 @@ const key = (name, actionName = 'activate') => fireEvent(screen.getByRole('butto
   'accessibilityAction', { nativeEvent: { actionName } });
 const rotate = steps => act(async () => mockWheel.onStep(steps));
 
-function setup() {
+function setup(preferences = {}) {
   const catalog = buildCatalog(['A', 'B', 'C'].map(id => ({ id, artist: 'Artist', album: 'Album', title: 'Song ' + id })));
   let playback = { current: 'C', order: ['B', 'C'], playing: true };
   const listeners = new Set();
   const engine = { getState: () => playback, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, toggle: jest.fn(), skip: jest.fn(), select: jest.fn() };
+  const change = jest.fn(async () => true);
   const playClick = jest.fn();
   useLibrary.mockImplementation(function useSession() {
-    const [settings, set] = useState({ welcomed: true, theme: 'Silver', wheelSound: true, wheelVolume: 100 });
+    const [settings, set] = useState({ welcomed: true, theme: 'Silver', wheelSound: true, wheelVolume: 100, ...preferences });
     return { session: { settings, catalog, engine, lists: [{ id: 1, name: 'Favorites', ids: ['B'] }] },
-      playClick, configure: patch => set(prev => ({ ...prev, ...patch })) };
+      change, playClick, configure: patch => set(prev => ({ ...prev, ...patch })) };
   });
-  return { engine, playClick, update: patch => act(async () => {
+  const publish = patch => {
     playback = { ...playback, ...patch };
     listeners.forEach(fn => fn());
-  }) };
+  };
+  return { engine, playClick, change, publish, update: patch => act(async () => publish(patch)) };
 }
 
 test('wheel keys and holds click once each while display actions stay silent', async () => {
@@ -128,4 +132,109 @@ test('entry selects the current ID once, progression moves only the label, retur
   expect(screen.queryByText('Paused')).toBeNull();
   expect(engine.select).not.toHaveBeenCalled();
   expect(engine.getState().order).toEqual(['B', 'C']);
+});
+
+test.each(['Silver', 'Midnight', 'Retro'])('Now Playing short press and hold remain distinct in %s', async theme => {
+  const { engine, update, publish } = setup();
+  const clock = { position: 25, duration: 90 };
+  Object.assign(engine, { subscribeClock: () => () => {}, getClock: () => clock, volume: jest.fn(), seek: jest.fn(),
+    shuffle: jest.fn(() => publish({ shuffled: true })),
+    repeat: jest.fn(() => publish({ repeat: { none: 'all', all: 'single', single: 'none' }[engine.getState().repeat] })) });
+  await update({ volume: 0.5, shuffled: false, repeat: 'none' });
+  await render(<App />);
+  await tap('Settings');
+  await tap('Appearance');
+  await fireEvent.press(screen.getByRole('radio', { name: theme }));
+  await key('Menu', 'longpress');
+  await tap('Now Playing');
+  await rotate(2);
+  expect(engine.volume).toHaveBeenCalledWith(0.6);
+  await key('Switch to seek');
+  await rotate(-1);
+  expect(engine.seek).toHaveBeenCalledWith(20);
+  await key('Switch to volume');
+  const middle = mockWheel.diameter / 2;
+  const contact = { numberOfTouches: 1, changedTouches: [{ x: middle, y: middle }] };
+  jest.useFakeTimers();
+  try {
+    await act(async () => mockWheelPan.onTouchesDown(contact));
+    await act(async () => jest.advanceTimersByTime(600));
+    await act(async () => mockWheelPan.onTouchesUp(contact));
+  } finally {
+    jest.useRealTimers();
+  }
+  expect(screen.getByText('Playback Options')).toBeOnTheScreen();
+  expect(engine.shuffle).not.toHaveBeenCalled();
+  await key('Select highlighted item');
+  expect(engine.shuffle).toHaveBeenCalledTimes(1);
+  await rotate(1);
+  for (const mode of ['All', 'One', 'Off']) {
+    await key('Select highlighted item');
+    expect(screen.getByText(mode)).toBeOnTheScreen();
+  }
+  await key('Menu');
+  expect(screen.getByText('Shuffle On')).toBeOnTheScreen();
+  expect(screen.getByText('Repeat Off')).toBeOnTheScreen();
+  expect(engine.seek).toHaveBeenCalledTimes(1);
+  expect(engine.select).not.toHaveBeenCalled();
+});
+
+const select = () => key('Select highlighted item');
+const glass = () => screen.getByTestId('display-glass').props.pointerEvents;
+
+test('new library offers a one-time touch choice and either input can confirm it', async () => {
+  setup({ touchSetup: true });
+  const first = await render(<App />);
+  expect(screen.getByText('Would you like to enable touchscreen controls?')).toBeOnTheScreen();
+  await tap('Enable touchscreen');
+  expect(glass()).toBe('auto');
+  await tap('Settings');
+  await key('Menu');
+  expect(screen.queryByText('Click wheel only')).toBeNull();
+  await first.unmount();
+  await render(<App />);
+  await rotate(1);
+  await select();
+  expect(glass()).toBe('none');
+  expect(screen.getByText('Main Menu')).toBeOnTheScreen();
+});
+
+test('touch off blocks display without blocking the wheel, transport or recovery', async () => {
+  const { engine } = setup();
+  await render(<App />);
+  await tap('Settings');
+  await tap('Touchscreen Controls');
+  expect(glass()).toBe('none');
+  await tap('Appearance');
+  expect(screen.getByText('Settings')).toBeOnTheScreen();
+  await key('Menu');
+  await tap('Music');
+  expect(screen.getByText('Main Menu')).toBeOnTheScreen();
+  await key('Play or pause');
+  expect(engine.toggle).toHaveBeenCalledTimes(1);
+  await select();
+  await rotate(3);
+  await select();
+  expect(glass()).toBe('auto');
+  await tap('Appearance');
+  expect(screen.getByText('Retro')).toBeOnTheScreen();
+  expect(engine.select).not.toHaveBeenCalled();
+});
+
+test('wheel-only cold launch supports a playlist name, save and cancellation inside the display', async () => {
+  const { change } = setup({ touchscreen: false });
+  await render(<App />);
+  await rotate(2);
+  await select();
+  await select();
+  await key('Select editor item');
+  await fireEvent.changeText(screen.getByLabelText('Playlist name'), 'Morning');
+  await key('Select editor item');
+  await rotate(1);
+  await key('Select editor item');
+  expect(change).toHaveBeenCalledWith('create', expect.objectContaining({ name: 'Morning' }));
+  await select();
+  await key('Menu');
+  expect(screen.getByText('Playlists')).toBeOnTheScreen();
+  expect(change).toHaveBeenCalledTimes(1);
 });

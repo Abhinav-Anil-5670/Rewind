@@ -20,7 +20,7 @@ export function Brushing({ width, height }) {
     resizeMode="repeat" style={[StyleSheet.absoluteFill, { width, height }]} />;
 }
 
-export default function DeviceShell({ finish, renderScreen, renderWheel }) {
+export default function DeviceShell({ finish, renderScreen, renderWheel, touchscreen = true }) {
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();
   const usableHeight = window.height - insets.top - insets.bottom;
@@ -38,7 +38,7 @@ export default function DeviceShell({ finish, renderScreen, renderWheel }) {
         </View>
         <LinearGradient colors={finish.rim} style={[styles.lip, { width: screenWidth, height: screenHeight }]}>
           <LinearGradient colors={finish.bezel} style={styles.bezel}>
-            <View style={[styles.glass, { backgroundColor: finish.paper }]}>
+            <View testID="display-glass" pointerEvents={touchscreen ? 'auto' : 'none'} style={[styles.glass, { backgroundColor: finish.paper }]}>
               {renderScreen(screenWidth - 18, screenHeight - 18)}
               <LinearGradient pointerEvents="none" colors={['#0c162525', '#0c162500']} style={styles.shade} />
             </View>

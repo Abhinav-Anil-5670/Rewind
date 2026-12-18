@@ -63,3 +63,11 @@ export function activeLine(cues, seconds, advance = 0) {
   }
   return low - 1;
 }
+
+// activeLine adds the source adjustment, so seeking must subtract it.
+export function cuePosition(cue, advance, duration) {
+  if (!cue?.text?.trim() || !Number.isSafeInteger(cue.timeMs) || cue.timeMs < 0 ||
+      !Number.isFinite(advance) || !Number.isFinite(duration) || duration <= 0) return null;
+  // Stay inside the track so an adjustment cannot skip to the next item.
+  return Math.max(0, Math.min(duration - 0.001, (cue.timeMs - advance) / 1000));
+}
