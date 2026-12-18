@@ -22,6 +22,18 @@ Built with **React Native, Expo and JavaScript**. No account, streaming subscrip
 
 For previews, download both assets into one directory and run `sha256sum -c Rewind.apk.sha256` (macOS users can run `shasum -a 256 -c Rewind.apk.sha256`). Install only if the check passes.
 
+## What’s new in 1.1.0
+
+Version 1.1.0 is in development and awaits physical-device verification. You can now open playback options with the wheel, jump to a timed lyric and choose whether the display responds to touch.
+
+### Choose your controls
+
+After your first folder scan or successful import from Welcome, tap **Enable touchscreen** or **Click wheel only**, or highlight your choice with the wheel and press center. MENU keeps touch enabled. Skipping setup or upgrading an existing library also leaves touch on by default. Rewind remembers your choice across restarts.
+
+**To restore touch**, hold MENU to return Home, turn to **Settings** and press center. Highlight **Touchscreen Controls** and press center again. The change takes effect immediately.
+
+Wheel-only mode ignores taps and drags on the player display. For Search, select **Enter search** or **Clear search**. To name a playlist or edit a song, select a field, type with the system keyboard and choose **Save** or **Cancel**. System dialogs and file pickers still use the device’s own controls.
+
 ## Listening with Rewind
 
 - **Build a library.** Choose a music folder on first launch or import individual files. Rewind checks subfolders, recognizes byte-identical copies and makes new discoveries available to search, playlists and Favorites.
@@ -32,11 +44,22 @@ For previews, download both assets into one directory and run `sha256sum -c Rewi
 | Control | Action |
 | --- | --- |
 | Rotate clockwise or counterclockwise | Move through a menu or browse covers |
-| Center | Select the highlighted row. In Now Playing, switch between volume and seeking |
+| Center | Select the highlighted row. In Now Playing, switch between player volume (5% steps) and seeking (5-second steps), then turn to adjust. Device volume stays independent. |
+| Hold center in Now Playing | Open **Playback Options**. Turn to highlight **Shuffle**, **Repeat**, **Show Lyrics** or **Track Options** and press center. MENU returns to Now Playing. |
 | Hold center on a song | Open track actions for playlists, Favorites, editing and queue management |
 | MENU | Return one screen. Hold to return home |
 | Left, right and bottom | Previous, next and play/pause |
-| Lyrics | Turn to seek. Press center to adjust timing in 100 ms steps |
+| Lyrics | Turn to seek by five seconds. Hold center to browse lines or press center briefly to adjust timing. |
+
+Shuffle keeps the current song playing. Repeat cycles through Off, All and One. Previous, Next and Play/Pause remain available while viewing lyrics.
+
+### Jump to a lyric
+
+Open **Show Lyrics** from Now Playing or Playback Options. The highlighted line follows playback.
+
+- **With the wheel**, hold center and turn to browse without moving playback. Press center to seek to the selected line. Press MENU to resume following playback without seeking.
+- **With touch**, drag the list to pause automatic scrolling. Once scrolling stops, tap a timed line to jump there or **Live** to resume following playback.
+- **To correct timing**, press center in live view, turn in 100 ms steps and press center or MENU to finish. Line jumps account for this adjustment and preserve the playing or paused state.
 
 ## Build from source
 
@@ -125,7 +148,7 @@ When you open or return to a song list containing the current track, Rewind high
 
 Drag **Wheel sound volume** or highlight it, press center and turn the wheel in 5% steps. Press center or MENU to finish. Dragging updates the level immediately. Rewind saves it on release and keeps it synchronized with wheel adjustments. The logarithmic slider runs from −20 dB at 0% to the original click gain at 100%. Use Off for silence.
 
-Installed Android builds use a single preloaded SoundPool stream with sonification audio attributes and no audio focus request. On devices with separate sound effects, clicks can remain audible when media is muted. System sound settings and Do Not Disturb still apply. Expo Go and iOS reuse an Expo Audio effect. Rebuild Android to include native changes.
+Installed Android builds use a single preloaded SoundPool stream with sonification audio attributes and no audio focus request. On devices with separate sound effects, clicks can remain audible when media is muted. On some devices, system sound settings, silent mode or Do Not Disturb can silence clicks even at full wheel volume. Expo Go and iOS reuse an Expo Audio effect. Rebuild Android to include native changes.
 
 ### Playback and background audio
 
@@ -141,7 +164,7 @@ When you open Lyrics, Rewind prefers a synchronized [LRCLIB](https://lrclib.net/
 2. A live v1 lookup when configured and connected.
 3. Embedded timestamps in MP3 USLT, supported SYLT frames or FLAC comments.
 
-Only synchronized text is displayed. Cached and embedded lyrics work offline. Tap **Retry** beside Timing on embedded lyrics to check again after reconnecting. Rewind saves separate timing adjustments for each source per track.
+Only synchronized text is displayed. Cached and embedded lyrics work offline. Reopen Lyrics after reconnecting to check for an online match. When no usable timed lines are available, **Couldn't get lyrics** offers **Retry** by tap or center press. Retry stays hidden while synchronized lyrics are available. Confirmed instrumental tracks have a separate message. Rewind saves separate timing adjustments for each source per track.
 
 #### Configure online lookup
 
@@ -170,4 +193,6 @@ The [tests](tests) generate synthetic tags and media data. They exercise wheel m
 
 A separate live integration check ran the application service on Node with SQLite. LRCLIB returned synchronized timelines for “Yellow” by Coldplay (49 cues) and “I Want to Live” by Borislav Slavov (47 cues). Both were reused with connectivity simulated as unavailable. A synthetic unknown track returned HTTP 404 and fell back to a synthetic embedded cue. No live response bodies are included in the tests.
 
-Earlier Android builds have been tested on physical devices. The updated Android click volume and mute behavior, cover recovery on affected devices and live lookup on a phone still need installed-build checks. Test long lists across automatic track changes, downloaded files in airplane mode, folder access after restart, headset controls, interruptions and paused restoration. iOS hardware behavior remains unverified.
+Earlier Android builds have been tested on physical devices. The 1.1.0 Android production export checks JavaScript bundling. A signed APK and physical-device testing are still pending.
+
+On Android, test both a fresh install and an upgrade with an existing library. Check wheel-only setup and recovery after relaunch, editing and system pickers, Playback Options, volume, seeking, transport and wheel sound. Try lyric selection, manual scrolling, Live and offline recovery while playing and paused. Check artwork recovery, background playback, headset controls and interruptions. iOS compatibility remains unverified.
