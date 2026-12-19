@@ -1,6 +1,8 @@
 # Contributing to Rewind
 
-Feedback is welcome, especially from people using Rewind on different Android devices. The project has no open-source license yet. Public visibility does not grant unrestricted permission to modify or redistribute the software. Please discuss proposed code contributions and agree on permission and terms with the maintainer before starting work or opening a pull request.
+Feedback is welcome, especially from people using Rewind on different Android devices. Please discuss substantial changes in an issue before starting work.
+
+Contributions to Rewind are submitted under the project’s [MIT License](LICENSE). Only submit material you have the right to contribute. Preserve any third-party copyright and license notices.
 
 ## Start with an issue
 

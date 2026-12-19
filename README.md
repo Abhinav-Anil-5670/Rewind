@@ -7,6 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest"><img alt="Latest stable release" src="https://img.shields.io/github/v/release/Abhinav-Anil-5670/Rewind?label=stable&amp;color=2166ad"></a>
+  <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/Abhinav-Anil-5670/Rewind?color=2166ad"></a>
   <a href="https://github.com/Abhinav-Anil-5670/Rewind/releases"><img alt="Total GitHub release asset downloads" src="https://img.shields.io/github/downloads/Abhinav-Anil-5670/Rewind/total?color=2166ad"></a>
   <a href="https://github.com/Abhinav-Anil-5670/Rewind"><img alt="GitHub stars" src="https://img.shields.io/github/stars/Abhinav-Anil-5670/Rewind?style=flat&amp;color=d99124"></a>
   <a href="https://github.com/Abhinav-Anil-5670/Rewind/forks"><img alt="GitHub forks" src="https://img.shields.io/github/forks/Abhinav-Anil-5670/Rewind?style=flat&amp;color=617385"></a>
@@ -130,4 +131,8 @@ Rewind uses React Native and JavaScript with Expo. Gesture Handler turns wheel m
 - [Run locally, test and explore the architecture](docs/development.md)
 - [Report a bug or request a feature](https://github.com/Abhinav-Anil-5670/Rewind/issues/new/choose) · [Contribution guidelines](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
 
-Rewind is an independent project inspired by classic portable music players. It is not affiliated with or endorsed by Apple. No open-source license has been selected.
+Rewind is an independent project inspired by classic portable music players. It is not affiliated with or endorsed by Apple.
+
+## License
+
+Rewind is released under the [MIT License](LICENSE). Third-party dependencies and assets retain their own licenses and attribution requirements.
