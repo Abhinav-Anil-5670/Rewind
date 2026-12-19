@@ -1,0 +1,115 @@
+# Developing Rewind
+
+[Rewind](../README.md) · [Contribution guidelines](../CONTRIBUTING.md) · [Architecture](#architecture) · [Release automation](#android-release-automation)
+
+## Run locally
+
+Use Node.js 24 and npm. The [version file](../.nvmrc) pins the development runtime. Skip the two `nvm` commands if you already have that version.
+
+```sh
+git clone https://github.com/Abhinav-Anil-5670/Rewind.git
+cd Rewind
+nvm install
+nvm use
+npm ci
+npm start -- --lan
+```
+
+For a foreground preview, open the QR code with an Expo Go client compatible with SDK 58 on the same network. For an emulator, start an Android virtual device and press **a** in the Expo terminal. Bring a short, unprotected test track. The checkout has no bundled music library.
+
+Expo Go has separate storage and lacks the local native modules. Use an installed build for full folder access, native wheel sounds, lock-screen integration, background playback and sleep timers. In Expo Go a JavaScript deadline handles timed pauses. End-of-song mode temporarily gives the decoder only the current item while preserving the logical queue.
+
+### Build on a device
+
+For Android, configure Android Studio, SDK Platform 37, Build Tools 37.0.0, platform-tools, NDK 27.1.12297006 and JDK 17. Set the Android SDK environment and start an emulator or connect an authorized USB-debugging device.
+
+```sh
+adb devices -l
+npx expo run:android --device
+```
+
+Use a separate emulator or test phone if you already have the signed GitHub release. Local signing keys can differ. For iOS, use macOS, Xcode, CocoaPods and a signing team for a physical device, then run `npx expo run:ios --device`. The Expo CLI generates native projects on first run. Rebuild after changing a native module. Local development needs no access to the release owner’s Expo account.
+
+### Optional online lyrics
+
+Leave the environment unset for offline testing. To enable lookup, copy [the example](../.env.example) to `.env.local`, set `EXPO_PUBLIC_LRCLIB_PROJECT_URL` to your public HTTPS project page and restart with `npm start -- --clear`. This URL identifies the client and is embedded in the app. Never put credentials there.
+
+### Checks
+
+```sh
+npm run lint
+npm test
+npm run check:deps
+npm run doctor
+npx expo export --platform android
+```
+
+The [tests](../tests) use synthetic tracks and controlled playback and network events. An Android JavaScript export checks bundling. Test native audio focus, background transitions, headset controls and timer expiry on an installed build.
+
+## Architecture
+
+The React Native display and wheel share a JavaScript navigation reducer. React context supplies the library session. Components subscribe to transport or playhead changes with `useSyncExternalStore`.
+
+```mermaid
+flowchart TD
+    Wheel[Wheel and touch] --> UI[React Native screens]
+    UI --> Library[Library and scanner]
+    Library --> Files[System picker and local files]
+    Library --> DB[(SQLite)]
+    UI --> Engine[Playback engine]
+    Engine --> Audio[Expo Audio playlist]
+    Timer[Native sleep timer] --> Audio
+    Engine --> History[Listening sessions]
+    History --> DB
+    UI --> Lyrics[Timed lyrics]
+    Lyrics --> DB
+    Lyrics -->|Optional lookup| LRCLIB
+    Lyrics -->|Seek| Engine
+```
+
+| Area | Responsibility |
+| --- | --- |
+| [Interface](../src/screens) and [components](../src/components) | A safe-area-aware enclosure contains the display and wheel. Reanimated drives screen transitions and Cover Flow. |
+| [Gestures](../src/gestures/wheel.js) and [navigation](../src/navigation/menu.js) | Gesture Handler supplies coordinates. The wheel normalizes angular deltas across ±π, rejects hub crossings and accumulates 18° steps. An ID-based navigation stack restores selection. |
+| [Library](../src/library) and [native folder module](../modules/rewind-folder) | System pickers, recursive discovery, file ownership, hashing, tag parsing and artwork storage. |
+| [SQLite](../src/db) and [shared state](../src/store) | Versioned migrations, foreign keys and serialized transactions protect ordered memberships, edits, source links, settings, playback snapshots and listening totals. |
+| [Playback](../src/audio) | One Expo Audio playlist owns playback. Separate transport and playhead subscriptions keep browsing screens independent of clock ticks. |
+| [Lyrics](../src/lyrics) | Timestamp parsing, cue selection, cache validation and optional online lookup. |
+
+### From a folder to an album
+
+Android uses the Storage Access Framework. Eligible local documents play in place. Other providers may require private copies. On iOS, the native module uses a directory picker, security-scoped bookmarks and coordinated reads to make durable copies. Manually imported files remain independent of folder changes.
+
+Scans run after selection, on startup, on foreground return and on request. Unchanged size and modification time avoid unnecessary reads. SHA-256 identifies new or changed files, so renaming a file preserves its identity while different encodings remain distinct. Only a complete, trusted scan can establish absence. Unavailable songs retain collection links. Rewind never deletes the external original.
+
+Albums group by normalized album title and album artist, falling back to the track artist. Bounded readers extract embedded covers from MP3 ID3v2.2 PIC and v2.3/v2.4 APIC, FLAC PICTURE and Vorbis comment artwork, and iTunes-style M4A/MP4 cover atoms.
+
+Rewind checks image bytes for JPEG, PNG and simple static WebP, prefers front covers and shares identical images by digest. Device decoding support varies. **Settings → Rescan Metadata** can recover missing or corrupt covers without reimporting songs. Track IDs, playlist memberships, Favorites, history and manual edits stay intact. Genre remains editable as metadata.
+
+### Playback, history and lyrics
+
+The [playback engine](../src/audio/engine.js) owns the native playlist. Its checkpoint restores track identity, order, position, shuffle, repeat, volume and listening session. Android uses a Media3 playback service. The [native modules](../modules/rewind-folder) use Kotlin for Android folder access, SoundPool clicks and ExoPlayer timer controls, and Swift for iOS folder access and AVQueuePlayer timers.
+
+[History](../src/audio/history.js) records a confirmed playback start independently of qualification. The [listening meter](../src/audio/listening.js) compares forward movement with elapsed time. A session can qualify once, at half of a known duration. The [SQLite repository](../src/db/history.js) guards writes with the session key and maintains separate recent and play-count timestamps. A running queue keeps its original snapshot when rankings change.
+
+The [lyrics service](../src/lyrics/service.js) checks a matching local cache, tries LRCLIB when enabled and connected, then falls back to embedded synchronized cues. Per-track timing adjustments are separate for each source. [Cue selection](../src/lyrics/timing.js) follows the playhead and reverses the offset when seeking.
+
+## Android release automation
+
+The [Android release workflow](../.github/workflows/android-release.yml) runs on pushes to `main` or from **Actions → Android release → Run workflow** with `main` selected. Only this repository’s main branch can build and publish. Pull requests do not trigger it. One run proceeds at a time. When several pushes arrive, the newest pending run replaces the previous pending run.
+
+1. A read-only job installs Node from `.nvmrc`, runs `npm ci`, then runs ESLint and Jest. A failure stops the workflow before Expo authentication.
+2. The runner links the checkout to the existing EAS project and waits for the [preview profile](../eas.json) to produce a standalone APK. EAS manages the increasing Android versionCode separately from the visible app version. The pinned CLI’s Android key creation fallback is disabled on the runner. Recheck that guard before upgrading the CLI.
+3. The job checks the build status and source commit, downloads the APK, verifies its ZIP integrity, signature, package and version, then computes SHA-256.
+4. A separate job verifies the checksum and uses its temporary GitHub token with `contents: write` to publish both files. Each pre-release points to the tested commit, includes generated notes and uses a tag like `android-<run-id>-<attempt>-<short-sha>`. Automated releases never claim the **Latest** label.
+
+### Maintainer configuration
+
+Under **Settings → Secrets and variables → Actions**, configure the following.
+
+| Type | Name | Purpose |
+| --- | --- | --- |
+| Secret | `EXPO_TOKEN` | Developer access to the existing Expo owner account, available only during linking and building |
+| Variable | `EAS_PROJECT_ID` | UUID of the existing Rewind project |
+
+Keep the existing default Android keystore for `app.rewind.player` in EAS Credentials. Keep `EXPO_PUBLIC_LRCLIB_PROJECT_URL` in the EAS preview environment. Keep project linkage and signing material out of Git. Restrict writes to `main` and review workflow changes before merging.
