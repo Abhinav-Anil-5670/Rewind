@@ -35,7 +35,7 @@ const key = (name, actionName = 'activate') => fireEvent(screen.getByRole('butto
   'accessibilityAction', { nativeEvent: { actionName } });
 const rotate = steps => act(async () => mockWheel.onStep(steps));
 
-function setup(preferences = {}) {
+function setup(preferences = {}, db = {}) {
   const catalog = buildCatalog(['A', 'B', 'C'].map(id => ({ id, artist: 'Artist', album: 'Album', title: 'Song ' + id })));
   let playback = { current: 'C', order: ['B', 'C'], playing: true };
   const listeners = new Set();
@@ -44,7 +44,7 @@ function setup(preferences = {}) {
   const playClick = jest.fn();
   useLibrary.mockImplementation(function useSession() {
     const [settings, set] = useState({ welcomed: true, theme: 'Silver', wheelSound: true, wheelVolume: 100, ...preferences });
-    return { session: { settings, catalog, engine, lists: [{ id: 1, name: 'Favorites', ids: ['B'] }] },
+    return { session: { settings, catalog, engine, db, lists: [{ id: 1, name: 'Favorites', ids: ['B'] }] },
       change, playClick, configure: patch => set(prev => ({ ...prev, ...patch })) };
   });
   const publish = patch => {
@@ -276,4 +276,68 @@ test('wheel-only timer menu confirms one duration, shows the selection and cance
   await select();
   await select();
   expect(set).toHaveBeenLastCalledWith(0);
+});
+
+test.each(['Recently Played', 'Most Played'])('%s keeps a stable selected ID and queues the current displayed order', async page => {
+  let rows = [{ trackId: 'B', plays: 3 }, { trackId: 'A', plays: 1 }];
+  const history = jest.fn(async () => rows);
+  const { engine, update } = setup({}, { history });
+  const clock = { position: 1, duration: 80 };
+  Object.assign(engine, { subscribeClock: () => () => {}, getClock: () => clock });
+  await render(<App />);
+  await tap('Music');
+  await tap(page);
+  expect(await screen.findByText('Song B')).toBeOnTheScreen();
+  if (page === 'Most Played') {
+    expect(screen.getByText('3 plays')).toBeOnTheScreen();
+    expect(screen.getByText('1 play')).toBeOnTheScreen();
+  }
+  await rotate(1);
+  rows = [{ trackId: 'A', plays: 4 }, { trackId: 'B', plays: 3 }];
+  await update({ historyRevision: 1 });
+  expect(screen.getByRole('button', { name: 'Song A', selected: true })).toBeOnTheScreen();
+  expect(engine.select).not.toHaveBeenCalled();
+  await key('Select highlighted item', 'longpress');
+  expect(screen.getByText('Edit Song')).toBeOnTheScreen();
+  await key('Menu');
+  await select();
+  expect(engine.select).toHaveBeenCalledWith(['A', 'B'], 'A', undefined, page.toLowerCase());
+});
+
+test('wheel-only history clearing requires a separate confirmation and Cancel is the default', async () => {
+  const { engine } = setup({ touchscreen: false });
+  const clear = jest.fn(async () => {});
+  Object.assign(engine, { history: { clear } });
+  await render(<App />);
+  await rotate(5);
+  await select();
+  await rotate(8);
+  await select();
+  expect(screen.getByText('Listening History')).toBeOnTheScreen();
+  for (const scope of ['recent', 'counts', 'all']) {
+    await select();
+    await select();
+    expect(clear).not.toHaveBeenCalled();
+    await select();
+    await rotate(1);
+    await select();
+    expect(clear).toHaveBeenCalledWith(scope);
+    clear.mockClear();
+    await rotate(1);
+  }
+});
+
+test('history lists start empty and MENU returns to Music', async () => {
+  setup({ touchscreen: false }, { history: async () => [] });
+  await render(<App />);
+  await select();
+  await rotate(4);
+  await select();
+  expect(await screen.findByText('No recently played songs')).toBeOnTheScreen();
+  await key('Menu');
+  await rotate(1);
+  await select();
+  expect(await screen.findByText('No most played songs yet')).toBeOnTheScreen();
+  await key('Menu');
+  expect(screen.getByText('Music')).toBeOnTheScreen();
 });

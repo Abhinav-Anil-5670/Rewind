@@ -55,12 +55,14 @@ test('Music skips genre browsing and wheel movement clamps to the revised list',
   const music = frame('Music');
   const rows = menuRows(music, {}, { available: [], tracks: [] }, {});
   expect(rows.map(row => row.title)).toEqual([
-    'Artists', 'Albums', 'All Songs', 'Recently Added', 'Search', 'Choose Music Folder', 'Import Music',
+    'Artists', 'Albums', 'All Songs', 'Recently Added', 'Recently Played', 'Most Played', 'Search', 'Choose Music Folder', 'Import Music',
   ]);
   const ids = rows.map(row => row.id);
   const turn = (stack, steps) => stackReducer(stack, { type: 'select', steps, count: ids.length, ids });
   const recent = turn([music], 3);
   expect(recent[0].selected).toBe('Recently Added');
-  expect(turn(recent, 50)[0]).toMatchObject({ index: 6, selected: 'import' });
+  expect(turn(recent, 1)[0].selected).toBe('Recently Played');
+  expect(turn(recent, 2)[0].selected).toBe('Most Played');
+  expect(turn(recent, 50)[0]).toMatchObject({ index: 8, selected: 'import' });
   expect(turn(recent, -50)[0].index).toBe(0);
 });

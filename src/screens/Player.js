@@ -10,6 +10,7 @@ import MenuList from '../components/MenuList';
 import { frame, menuRows, stackReducer } from '../navigation/menu';
 import { LibraryContext, useLibrarySession } from '../store/LibraryContext';
 import { folderHelp } from '../library/folderAccess';
+import { useHistory } from '../store/useHistory';
 import { useLibrary } from '../store/useLibrary';
 import { finishes } from '../theme/finishes';
 import CoverFlow from './CoverFlow';
@@ -79,6 +80,8 @@ function Ready() {
   const intro = !settings.welcomed ? 'Welcome' : preparing ? 'Scanning' : setup ? 'Touch Setup' : null;
   const route = intro ? { ...stack[0], page: intro, title: setup ? 'Controls' : intro } : stack[stack.length - 1];
   const { page } = route;
+  const history = useHistory(page, session.db, catalog, playback.historyRevision);
+  const historyRows = history?.rows;
   const stats = page === 'Listening Stats';
   const info = page === 'Storage' || page === 'About';
   const statsClock = useSyncExternalStore(stats ? engine.subscribeClock : idle, stats ? engine.getClock : noClock);
@@ -95,8 +98,8 @@ function Ready() {
     ['Track', 'Playback', 'Queue', 'Playlists'].includes(page) ? menuPlayback : emptyPlayback;
   const scanLabel = page === 'Settings' ? scanProgress : null;
   const rows = useMemo(() => menuRows({ page, id, listId, query, fromPlayer }, settings, catalog, transport,
-    session.lists, statsClock ? totals : undefined, scanLabel, { folder, job }),
-  [page, id, listId, query, fromPlayer, settings, catalog, transport, session.lists, statsClock, totals, scanLabel, folder, job]);
+    session.lists, statsClock ? totals : undefined, scanLabel, { folder, job, history: { rows: historyRows } }),
+  [page, id, listId, query, fromPlayer, settings, catalog, transport, session.lists, statsClock, totals, scanLabel, folder, job, historyRows]);
   const flow = page === 'Cover Flow' && albums.length > 0;
   const track = byId.get(playback.current);
   const lyrics = page === 'Lyrics' && !!track;
@@ -110,14 +113,16 @@ function Ready() {
   // Snapshot the current ID once per push/pop. Neither playback nor a catalog
   // refresh can reselect the track while the same screen stays open.
   useLayoutEffect(() => {
-    if (entered.current === screenKey) return;
+    if (entered.current === screenKey || history?.loading) return;
     entered.current = screenKey;
     const i = positions.get(current);
     const row = rows[i];
-    if (row?.track && !row.action && !row.track.unavailable) {
+    if (history && !route.selected && !row && count) {
+      dispatch({ type: 'select', index: 0, count, ids });
+    } else if (row?.track && !row.action && !row.track.unavailable) {
       dispatch({ type: 'select', index: i, count, ids });
     }
-  }, [screenKey, positions, current, rows, count, ids]);
+  }, [screenKey, positions, current, rows, count, ids, history, route.selected]);
   const storedIndex = positions.get(route.selected) ?? -1;
   const index = storedIndex >= 0 ? storedIndex : Math.max(0, Math.min(count - 1, route.index));
   const volumeMode = adjusting && rows[index]?.action === 'wheelVolume' && settings.wheelSound;
@@ -194,6 +199,7 @@ function Ready() {
     if (info) return back();
     if (page === 'Search' && songs.length && !count && route.query) return dispatch({ type: 'query', query: '' });
     if (flow) return openAlbum(i);
+    if (!count && history) return;
     if (!count) return songs.length ? open(frame('Songs', null, 'All Songs')) : musicFolder.rescan();
     const row = rows[i];
     if (!row || row.disabled) return;
@@ -328,6 +334,11 @@ function Ready() {
       changeIndex={i => { if (i !== index) tick(); dispatch({ type: 'select', index: i, count, ids }); }}
       width={width} finish={finish} retro={retro} reduced={reduced} />;
     if (info) return <LibraryInfo actionRef={infoRef} reduced={reduced} storage={page === 'Storage'} catalog={catalog} finish={finish} done={() => back()} />;
+    if (history && !count) return <View style={styles.centered}>
+      <Text style={{ color, textAlign: 'center' }}>{history.loading ? 'Loading…' : history.error ?
+        'Could not read history. Reopen to retry.' : page === 'Recently Played' ?
+          'No recently played songs' : 'No most played songs yet'}</Text>
+    </View>;
     if (!count && page !== 'Search') return <View style={styles.centered}>
       <Text style={{ color }}>{page === 'Now Playing' ? 'Nothing playing' : page === 'Queue' ? 'Queue is empty' :
         stats ? 'No listening time yet' : songs.length ? 'No songs here' : 'Your library is empty'}</Text>
@@ -359,6 +370,11 @@ function Ready() {
           : 'Navigate using the click wheel for an authentic iPod-inspired experience.'}</Text>
         <Text style={{ color: finish.muted, fontSize: 12 }}>You can change this anytime in Settings.</Text>
       </ScrollView>}
+      {page === 'Confirm History' && <Text maxFontSizeMultiplier={1.35} style={[styles.welcome, { color }]}>
+        {id === 'recent' ? 'Clear recent songs? Play counts will stay.' :
+          id === 'counts' ? 'Reset play counts? Recent songs will stay.' :
+            'Clear recent songs and play counts? Music and listening time will stay.'}
+      </Text>}
       {stats && <Text style={[styles.welcome, { color }]}>
         Total listening · {formatTime([...totals.values()].reduce((sum, value) => sum + value, 0))}
       </Text>}
@@ -386,7 +402,8 @@ function Ready() {
         {stack.length > 1 && !progress && <Pressable onPress={() => back()} onLongPress={() => back(true)} accessibilityRole="button"
           accessibilityLabel="Back" style={styles.back}><Text style={{ fontSize: 23, color: finish.ink }}>‹</Text></Pressable>}
         <Text numberOfLines={1} accessibilityRole="header" style={[styles.heading, { color: finish.ink, flex: 1 }]}>
-          {progress ? 'Import Music' : isHome ? 'Main Menu' : page === 'Playlist' ? actions.list?.name : route.title}
+          {progress ? 'Import Music' : isHome ? 'Main Menu' : page === 'Confirm History' ? 'Confirm' :
+            page === 'Playlist' ? actions.list?.name : route.title}
         </Text>
         {now && playback.sleep && !musicFolder?.job && <SleepIndicator timer={playback.sleep} compact color={finish.muted} />}
         {track && <Text style={{ color: finish.ink }}>{status}</Text>}

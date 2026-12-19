@@ -190,6 +190,6 @@ test('schema 6 offsets survive upgrade and remain separate from new online adjus
     const db = await repository(adapter(sql));
     expect(await db.lyricSettings('local')).toMatchObject({ advance: 250, onlineAdvance: 0 });
     expect(await db.lyricSettings('cached')).toMatchObject({ lrc: '[00:00]Test', onlineAdvance: -150 });
-    expect(sql.prepare('PRAGMA user_version').get().user_version).toBe(7);
+    expect(sql.prepare('PRAGMA user_version').get().user_version).toBe(8);
   } finally { sql.close(); }
 });

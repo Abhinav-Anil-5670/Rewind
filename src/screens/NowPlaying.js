@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Alert, useWindowDimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, useWindowDimensions, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import PlaybackFooter, { FooterButton } from '../components/PlaybackFooter';
 import Artwork from '../components/Artwork';
@@ -34,8 +34,8 @@ export function Timeline({ engine, finish, compact = false }) {
         <LinearGradient colors={finish.active} style={{ width: (progress * 100) + '%', height: '100%' }} />
       </View>
       <View pointerEvents="none" style={styles.times}>
-        <Text style={secondary}>{time(position)}</Text>
-        <Text style={secondary}>{duration ? '−' + time(Math.max(0, duration - position)) : '—'}</Text>
+        <Text maxFontSizeMultiplier={1.35} style={secondary}>{time(position)}</Text>
+        <Text maxFontSizeMultiplier={1.35} style={secondary}>{duration ? '−' + time(Math.max(0, duration - position)) : '—'}</Text>
       </View>
     </Pressable>
   );
@@ -49,8 +49,10 @@ export default function NowPlaying({ engine, playback, track, finish, retro, wid
   const controlStyle = [styles.control, { minHeight: small ? 34 : 40 }];
   // Reserve the same footer in both modes. A long title uses a second line only when it fits.
   const space = height - 45 - 46 - (small ? 70 : 80) - (compact ? 4 : 12);
-  const size = Math.max(40, Math.min(105, width * 0.29, space));
-  const secondary = { color: finish.muted, fontSize: space < 78 ? 11 : 12 };
+  const size = Math.max(40, Math.min(105, width * 0.29, space - (compact ? 7 : 0)));
+  // Allow larger text up to the four-line metadata budget in the fixed LCD.
+  const scale = Math.max(1, (space - (compact ? 5 : 10)) / (space < 84 ? 70 : 82));
+  const secondary = { color: finish.muted, fontSize: space < 84 ? 11 : 12 };
   const status = loading ? 'Loading…' : ended ? 'Finished' : playing ? 'Playing' : 'Paused';
   const controls = [
     [shuffled ? 'Shuffle On' : 'Shuffle Off', () => engine.shuffle()],
@@ -65,16 +67,15 @@ export default function NowPlaying({ engine, playback, track, finish, retro, wid
     ]);
   }
 
-  return <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.page}>
+  return <View style={styles.page}>
     <Pressable accessibilityRole="button" accessibilityLabel={[track.title, track.artist, track.album, error || status, 'Track options'].join(', ')}
       style={[styles.info, compact && { paddingVertical: 2 }]} onPress={options}>
       <Artwork album={track} retro={retro} size={size} />
       <View style={[styles.copy, compact && { gap: 0 }]}>
-        <Text numberOfLines={space >= 104 * fontScale ? 2 : 1} style={[styles.title, { color: finish.ink, fontSize: space < 78 ? 15 : 17 }]}>{track.title}</Text>
-        <Text numberOfLines={1} style={{ color: finish.ink, fontSize: 14 }}>{track.artist}</Text>
-        <Text numberOfLines={1} style={secondary}>{track.album}</Text>
-        <Text numberOfLines={error ? 2 : 1} style={secondary}>{error || status + '  ·  ' + (order.indexOf(track.id) + 1) + ' of ' + order.length}</Text>
+        <Text maxFontSizeMultiplier={scale} numberOfLines={space >= (error ? 135 : 110) * fontScale ? 2 : 1} style={[styles.title, { color: finish.ink, fontSize: space < 84 ? 15 : 17 }]}>{track.title}</Text>
+        <Text maxFontSizeMultiplier={scale} numberOfLines={1} style={{ color: finish.ink, fontSize: 14 }}>{track.artist}</Text>
+        <Text maxFontSizeMultiplier={scale} numberOfLines={1} style={secondary}>{track.album}</Text>
+        <Text maxFontSizeMultiplier={scale} numberOfLines={error && space >= 112 * fontScale ? 2 : 1} style={secondary}>{error || status + '  ·  ' + (order.indexOf(track.id) + 1) + ' of ' + order.length}</Text>
       </View>
     </Pressable>
     <PlaybackFooter finish={finish} hint="Hold center for more options">
@@ -97,12 +98,12 @@ export default function NowPlaying({ engine, playback, track, finish, retro, wid
         </Text>
       </Pressable>
     </View>
-  </ScrollView>;
+  </View>;
 }
 
 const styles = StyleSheet.create({
-  page: { paddingHorizontal: 11, flexGrow: 1 },
-  info: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, paddingVertical: 6 },
+  page: { paddingHorizontal: 11, flex: 1 },
+  info: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1, paddingVertical: 6 },
   copy: { flex: 1, gap: 2 },
   title: { fontSize: 17, fontWeight: '700' },
   seek: { minHeight: 40, justifyContent: 'center', gap: 4 },

@@ -112,7 +112,7 @@ export default function MenuList({ adjusting, setVolume, menuRef, viewport, reve
 const rowKey = item => item.id;
 const MenuRow = memo(function MenuRow({ row, i, active, status, finish, callbacks, retro, rowHeight }) {
   const color = active ? finish.inverse : finish.ink;
-  return <Pressable key={row.id} accessibilityRole={row.action === 'theme' || row.action === 'timer' ? 'radio' : row.action === 'membership' ? 'checkbox' : 'button'} accessibilityLabel={row.title} accessibilityHint={row.track ? row.track.artist + '. Hold for track options.' : row.album?.artist}
+  return <Pressable key={row.id} accessibilityRole={row.action === 'theme' || row.action === 'timer' ? 'radio' : row.action === 'membership' ? 'checkbox' : 'button'} accessibilityLabel={row.title} accessibilityHint={row.track ? row.track.artist + (row.subtitle && !row.action && row.subtitle !== row.track.artist ? '. ' + row.subtitle : '') + '. Hold for track options.' : row.album?.artist}
     accessibilityState={{ selected: active, disabled: !!row.disabled, checked: row.checked }}
     accessibilityValue={status || row.detail ? { text: [row.detail, status].filter(Boolean).join(', ') } : undefined} disabled={row.disabled}
     accessibilityActions={row.track ? [{ name: 'options', label: 'Track options' }] : undefined}
@@ -124,7 +124,8 @@ const MenuRow = memo(function MenuRow({ row, i, active, status, finish, callback
     {active && <LinearGradient pointerEvents="none" colors={finish.active} style={StyleSheet.absoluteFill} />}
     {row.album && <Artwork album={row.album} retro={retro} size={34} />}
     <View style={styles.copy}>
-      <Text numberOfLines={1} style={[styles.label, { color, opacity: row.disabled && !active ? 0.6 : 1 }]}>
+      <Text numberOfLines={1} adjustsFontSizeToFit={row.destination?.page === 'Confirm History'}
+        style={[styles.label, { color, opacity: row.disabled && !active ? 0.6 : 1 }]}>
         {row.title}
       </Text>
       {(row.album || row.subtitle) && <Text numberOfLines={1} style={{ color: active ? color : finish.muted, fontSize: 11 }}>

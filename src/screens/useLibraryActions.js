@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 import { useLibrarySession } from '../store/LibraryContext';
 import { FAVORITES } from '../library/collections';
@@ -11,6 +11,7 @@ function confirm(title, description, label, proceed) {
 }
 
 export function useLibraryActions(route, back, dispatch) {
+  const clearing = useRef(false);
   const [editor, setEditor] = useState(null);
   const { change, remove, session } = useLibrarySession();
   const { engine, catalog, lists } = session;
@@ -25,6 +26,13 @@ export function useLibraryActions(route, back, dispatch) {
 
   function run(row) {
     switch (row.action) {
+      case 'cancelHistory': return back();
+      case 'clearHistory':
+        if (clearing.current) return;
+        clearing.current = true;
+        back();
+        return engine.history.clear(id).catch(() => Alert.alert('Rewind', 'Could not update history. Try again.'))
+          .finally(() => { clearing.current = false; });
       case 'reset': return confirm('Reset Rewind?',
         'Delete all Rewind copies, playlists, listening time and settings on this device? Original files stay in place.',
         'Reset', () => commit('reset', {}, reset));

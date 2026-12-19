@@ -649,3 +649,106 @@ test('native timer events are bound to the active generation and teardown releas
     expect(remove).toHaveBeenCalledTimes(2);
   } finally { engine.close(); }
 });
+
+test('history credits genuine movement once across seeks, buffering, pause, foreground and playlist rebuild', async () => {
+  jest.useFakeTimers();
+  const { engine, instances, db } = setup();
+  db.recordPlay = jest.fn(async () => {});
+  function emit(position, playing = true, isBuffering = false) {
+    jest.advanceTimersByTime(1000);
+    const list = instances.at(-1);
+    Object.assign(list.snapshot, { currentTime: position, playing, isBuffering, duration: 12 });
+    list.event(list.currentStatus);
+  }
+  try {
+    engine.select(ids, 'b');
+    emit(0);
+    emit(1);
+    await engine.seek(7);
+    emit(8);
+    emit(8, false);
+    emit(8, false);
+    emit(8, true, true);
+    emit(8);
+    emit(9);
+    const token = engine.history.session.token;
+    engine.shuffle();
+    await Promise.resolve();
+    engine.repeat();
+    expect(engine.history.session.token).toBe(token);
+    await engine.seek(1);
+    emit(1);
+    emit(2);
+    emit(3);
+    expect(db.recordPlay).not.toHaveBeenCalled();
+    emit(4);
+    emit(5);
+    emit(5);
+    engine.setForeground(false);
+    engine.setForeground(true);
+    expect(db.recordPlay).toHaveBeenCalledTimes(1);
+    expect(db.recordPlay).toHaveBeenCalledWith('b', token, expect.any(Number));
+  } finally { engine.close(); jest.useRealTimers(); }
+});
+
+test('continuous repeat-one boundary can qualify again while a backward seek cannot', async () => {
+  jest.useFakeTimers();
+  const { engine, instances, db } = setup();
+  db.recordPlay = jest.fn(async () => {});
+  try {
+    engine.select(ids, 'a', false, 'playlist');
+    engine.repeat();
+    const [list] = instances;
+    function sample(position) {
+      jest.advanceTimersByTime(500);
+      Object.assign(list.snapshot, { currentTime: position, duration: 4, playing: true });
+      list.event(list.currentStatus);
+    }
+    for (let i = 0; i < 8; i++) sample(i / 2);
+    await engine.seek(0);
+    for (let i = 0; i < 8; i++) sample(i / 2);
+    expect(db.recordPlay).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 6; i++) sample(i / 2);
+    expect(db.recordPlay).toHaveBeenCalledTimes(2);
+  } finally { engine.close(); jest.useRealTimers(); }
+});
+
+test('a sleep deadline cancels delayed resume during a playlist seek', async () => {
+  jest.useFakeTimers();
+  const { engine, instances } = setup({ original: ids, current: 'a' });
+  try {
+    await engine.start();
+    const [native] = instances;
+    let release;
+    native.seekTo.mockReturnValueOnce(new Promise(resolve => { release = resolve; }));
+    const pending = engine.seek(18, true);
+    engine.sleep.set(5);
+    jest.setSystemTime(engine.sleep.value.deadline + 1000);
+    engine.setForeground(true);
+    release();
+    await pending;
+    expect(engine.state.sleep).toBeNull();
+    expect(native.play).not.toHaveBeenCalled();
+  } finally { engine.close(); jest.useRealTimers(); }
+});
+
+test('end of song respects cancellation, decoding errors, removals and a missing player', () => {
+  const { engine, instances } = setup();
+  try {
+    engine.sleep.set('song');
+    expect(engine.sleep.value).toBeNull();
+    engine.select(ids, 'a', false, 'playlist');
+    engine.sleep.set('song');
+    engine.sleep.set(0);
+    expect(instances.at(-1).sources).toHaveLength(2);
+    expect(instances.at(-1).loop).toBe('all');
+    engine.sleep.set('song');
+    engine.edit('a', 'remove');
+    expect(engine.state).toMatchObject({ current: 'b', sleep: null });
+    engine.sleep.set('song');
+    const player = instances.at(-1);
+    player.event({ ...player.currentStatus, error: { code: 1 } });
+    expect(engine.state.sleep).toBeNull();
+    expect(engine.native).toBeNull();
+  } finally { engine.close(); }
+});

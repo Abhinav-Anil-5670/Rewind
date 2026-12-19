@@ -29,9 +29,10 @@ export class Listening {
     const current = { id, position, playing, at };
     const seconds = playedSeconds(this.last, current);
     this.last = current;
-    if (!seconds || !this.totals.has(id)) return;
+    if (!seconds || !this.totals.has(id)) return 0;
     this.totals.set(id, this.totals.get(id) + seconds);
     this.pending.set(id, (this.pending.get(id) ?? 0) + seconds);
+    return seconds;
   }
 
   flush(db, onError) {

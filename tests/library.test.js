@@ -72,7 +72,7 @@ test('a malformed or oversized ID3 header cannot cause an unbounded tag read', (
 });
 
 test('a database with a newer schema is left intact', async () => {
-  const connection = { execAsync: async () => {}, getFirstAsync: async () => ({ user_version: 8 }) };
+  const connection = { execAsync: async () => {}, getFirstAsync: async () => ({ user_version: 9 }) };
   await expect(repository(connection)).rejects.toThrow(/newer version/);
 });
 

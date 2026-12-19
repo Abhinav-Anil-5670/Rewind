@@ -52,6 +52,9 @@ const trackLinks = list => list.map(track => ({ id: track.id, title: track.title
   ...(track.unavailable ? { detail: 'Unavailable', action: 'options' } : {}) }));
 const unique = values => [...new Set(values)].sort();
 const action = (name, title) => ({ id: name, action: name, title });
+export const historyActions = {
+  recent: 'Clear Recently Played', counts: 'Reset Play Counts', all: 'Clear All Listening History',
+};
 const importRow = { id: 'import', title: 'Import Music', action: 'import' };
 
 export function menuRows(route, settings, catalog, playback, lists = [], totals = new Map(), scanProgress, music = {}) {
@@ -76,7 +79,7 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
       link('Settings'),
     ];
     case 'Music': return [...pages(['Artists', 'Albums']), link('Songs', null, 'All Songs'),
-      ...pages(['Recently Added', 'Search']), folder ? sync : choose, importRow,
+      ...pages(['Recently Added', 'Recently Played', 'Most Played', 'Search']), folder ? sync : choose, importRow,
       ...(tracks.length < catalog.tracks.length ? [link('Unavailable')] : [])];
     case 'Unavailable': return trackLinks(catalog.tracks.filter(t => t.unavailable));
     case 'Artists': return unique(tracks.map(t => t.artist)).map(name => link('Artist', name, name));
@@ -85,6 +88,16 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
     case 'Album': return trackLinks(albums.find(a => a.id === route.id)?.tracks ?? []);
     case 'Songs': return trackLinks(songs);
     case 'Recently Added': return trackLinks(tracks);
+    case 'Recently Played':
+    case 'Most Played': return (music.history?.rows ?? []).flatMap(({ trackId, plays }) => {
+      const track = byId.get(trackId);
+      if (!track || track.unavailable) return [];
+      return [{ id: track.id, title: track.title, track,
+        subtitle: route.page === 'Most Played' ? plays + (plays === 1 ? ' play' : ' plays') : undefined }];
+    });
+    case 'Listening History': return Object.entries(historyActions).map(([scope, title]) =>
+      link('Confirm History', scope, title));
+    case 'Confirm History': return [action('cancelHistory', 'Cancel'), action('clearHistory', 'Confirm')];
     case 'Search': {
       const results = trackLinks(search(songs, route.query ?? '')).map(row => ({ ...row, subtitle: row.track.artist }));
       if (settings.touchscreen !== false) return results;
@@ -157,7 +170,7 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
       { id: 'haptics', title: 'Wheel haptics', detail: settings.haptics ? 'On' : 'Off', action: 'haptics' },
       { ...action('sound', 'Wheel sound'), detail: settings.wheelSound ? 'On' : 'Off' },
       { ...action('wheelVolume', 'Wheel sound volume'), value: settings.wheelVolume ?? 100, disabled: !settings.wheelSound },
-      link('Listening Stats'), link('Storage'), importRow,
+      link('Listening Stats'), link('Listening History'), link('Storage'), importRow,
       { ...action('rescan', scanProgress ? 'Stop Rescan' : 'Rescan Metadata'), detail: scanProgress },
       link('About'), action('reset', 'Reset Rewind…'),
     ];

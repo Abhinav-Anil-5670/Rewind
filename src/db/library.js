@@ -1,3 +1,4 @@
+import { historyRepository, historySchema } from './history';
 import { folderSchema, folderRepository, linkSource } from './folders';
 import { defaults } from '../library/metadata';
 
@@ -103,8 +104,8 @@ function hydrate({ details, overrides, ...track }) {
 export async function repository(db) {
   await db.execAsync('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
   const { user_version: version } = await db.getFirstAsync('PRAGMA user_version');
-  if (version > 7) throw new Error('This library needs a newer version of Rewind.');
-  if (version < 7) await db.withTransactionAsync(async () => {
+  if (version > 8) throw new Error('This library needs a newer version of Rewind.');
+  if (version < 8) await db.withTransactionAsync(async () => {
     if (!version) await db.execAsync(schema);
     if (version < 2) await db.execAsync(collections);
     if (version < 3) await db.execAsync(cleanup);
@@ -117,9 +118,10 @@ export async function repository(db) {
     PRAGMA user_version = 6;`);
     // Only LRCLIB wrote signature/lrc in v6. Keep the original offset for
     // embedded lyrics and carry a previous online offset forward if present.
-    await db.execAsync(`ALTER TABLE lyric_settings ADD COLUMN onlineAdvance INTEGER NOT NULL DEFAULT 0;
+    if (version < 7) await db.execAsync(`ALTER TABLE lyric_settings ADD COLUMN onlineAdvance INTEGER NOT NULL DEFAULT 0;
       UPDATE lyric_settings SET onlineAdvance=advance WHERE signature IS NOT NULL;
       PRAGMA user_version = 7;`);
+    await db.execAsync(historySchema);
   });
 
   // Serialize reads too. The transaction and its FK pragma must use the same
@@ -168,6 +170,7 @@ export async function repository(db) {
   }
 
   return {
+    ...historyRepository(db, run, execute),
     ...folderRepository(db, run, atomic),
     retired: () => run(() => db.getAllAsync('SELECT name FROM retired_files')),
     clearRetired: () => execute('DELETE FROM retired_files'),

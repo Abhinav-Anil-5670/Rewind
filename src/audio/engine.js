@@ -2,6 +2,7 @@ import { isRunningInExpoGo } from 'expo';
 import { createAudioPlaylist, setAudioModeAsync } from 'expo-audio';
 import { Platform } from 'react-native';
 import { SleepTimer } from './sleep';
+import { PlayHistory } from './history';
 import { Listening } from './listening';
 import { available } from '../library/files';
 import { changeQueue, clamp, repeats, restoreQueue, shuffleOrder, skipIndex } from './queue';
@@ -35,6 +36,12 @@ export class Playback {
     const { position, ...queue } = restoreQueue(saved, catalog.byId);
     this.state = { ...queue, playing: false, loading: false, ended: false, error: null };
     this.clock = { position, duration: 0 };
+    this.history = new PlayHistory(db, () => {
+      if (this.closed) return;
+      this.update({ historyRevision: (this.state.historyRevision || 0) + 1 });
+      this.save();
+    }, () => this.notify('Could not save listening history. Check free space.'));
+    this.history.begin(queue.current, saved?.session);
   }
 
   setCatalog(catalog) {
@@ -67,6 +74,9 @@ export class Playback {
 
   update(patch) {
     if (Object.keys(patch).every(key => this.state[key] === patch[key])) return;
+    if ('current' in patch && patch.current !== this.state.current && patch.current !== this.history.session?.id) {
+      this.history.begin(patch.current);
+    }
     this.state = { ...this.state, ...patch };
     this.listeners.forEach(listener => listener());
   }
@@ -95,6 +105,7 @@ export class Playback {
     };
     this.listening.flush(this.db, failed);
     this.db.save('playback', { original, order, current, shuffled, repeat, repeatAutomatic, volume,
+      session: this.state.ended ? null : this.history.session && { ...this.history.session },
       position: this.state.ended ? 0 : this.clock.position })
       .catch(failed);
   };
@@ -195,6 +206,7 @@ export class Playback {
   load(queue, play, position = 0) {
     if (this.closed) return;
     if (!queue.current || (this.sleep.value?.track && this.sleep.value.track !== queue.current)) this.sleep.clear(false);
+    if (this.state.ended && play && queue.current === this.state.current) this.history.begin(queue.current);
     this.sleep.unbind();
     const hadControls = !!this.mediaKey;
     this.detach();
@@ -276,7 +288,20 @@ export class Playback {
     const position = Number.isFinite(status.currentTime) ? Math.max(0, status.currentTime) : 0;
 
     if (!isLoaded || isBuffering || this.seeking || this.pending) this.listening.last = null;
-    else this.listening.sample(current, position, playing && !didJustFinish);
+    else {
+      const last = this.listening.last;
+      const now = performance.now();
+      // Expo can wrap a one-song queue without changing the native index.
+      // App seeks invalidate last. Require continuous travel across the boundary.
+      const looping = this.state.repeat === 'single' || (this.state.repeat === 'all' && this.nativeOrder.length === 1);
+      const elapsed = last ? (now - last.at) / 1000 : 0;
+      const wrap = looping && last?.id === current && last.playing && playing && !didJustFinish &&
+        duration > 0 && position < last.position && last.position >= duration * 0.75 &&
+        position < duration * 0.25 && Math.abs(duration - last.position + position - elapsed) <= 0.15;
+      if (changed || wrap || (this.state.ended && playing)) this.history.begin(current);
+      const seconds = this.listening.sample(current, position, playing && !didJustFinish, now);
+      this.history.credit(current, seconds, duration || this.catalog.byId.get(current)?.duration);
+    }
 
     if (changed) {
       if (this.sleep.value?.track) this.sleep.clear();
