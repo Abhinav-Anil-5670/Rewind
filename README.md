@@ -4,7 +4,7 @@
 
 # Rewind
 
-**[Download Rewind for Android · v1.0.0](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.0.0)** · [All releases and previews](https://github.com/Abhinav-Anil-5670/Rewind/releases)
+**[Download Rewind for Android · v1.1.0](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.1.0)** · [All releases and previews](https://github.com/Abhinav-Anil-5670/Rewind/releases)
 
 [![Android release](https://github.com/Abhinav-Anil-5670/Rewind/actions/workflows/android-release.yml/badge.svg?branch=main)](https://github.com/Abhinav-Anil-5670/Rewind/actions/workflows/android-release.yml)
 
@@ -18,13 +18,15 @@ Built with **React Native, Expo and JavaScript**. No account, streaming subscrip
 2. Open the APK. If Android prompts you, allow installation from the browser or file manager you used. Tap **Install** and turn that permission off afterward.
 3. Open Rewind and select a folder of your own music. The APK runs without Expo Go or a development server.
 
-**v1.0.0 is the latest stable release.** Automated pre-releases are test builds. They share the stable app’s package and signing identity, so a preview can update your installed copy. Android may block downgrades. Use a separate device if you want to keep stable installed.
+**v1.1.0 is the latest stable release.** Automated pre-releases are test builds. They share the stable app’s package and signing identity, so a preview can update your installed copy. Android may block downgrades. Use a separate device if you want to keep stable installed.
 
 For previews, download both assets into one directory and run `sha256sum -c Rewind.apk.sha256` (macOS users can run `shasum -a 256 -c Rewind.apk.sha256`). Install only if the check passes.
 
-## What’s new in 1.1.0
+## Previewing 1.2.0
 
-Version 1.1.0 is in development and awaits physical-device verification. You can now open playback options with the wheel, jump to a timed lyric and choose whether the display responds to touch.
+The 1.2.0 source adds a [Sleep Timer](#sleep-timer), [Recently Played and Most Played](#listening-history) and more compact playback controls. The first signed preview and physical-device checks are pending.
+
+On Now Playing, the recessed **Show Lyrics** button sits above a reminder to hold center for more options. Wheel-only mode hides the button and keeps the progress bar in place. Hold center and select **Show Lyrics** in either mode.
 
 ### Choose your controls
 
@@ -45,7 +47,7 @@ Wheel-only mode ignores taps and drags on the player display. For Search, select
 | --- | --- |
 | Rotate clockwise or counterclockwise | Move through a menu or browse covers |
 | Center | Select the highlighted row. In Now Playing, switch between player volume (5% steps) and seeking (5-second steps), then turn to adjust. Device volume stays independent. |
-| Hold center in Now Playing | Open **Playback Options**. Turn to highlight **Shuffle**, **Repeat**, **Show Lyrics** or **Track Options** and press center. MENU returns to Now Playing. |
+| Hold center in Now Playing | Open **Playback Options**. Turn to highlight **Shuffle**, **Repeat**, **Show Lyrics**, **Sleep Timer** or **Track Options** and press center. MENU returns to Now Playing. |
 | Hold center on a song | Open track actions for playlists, Favorites, editing and queue management |
 | MENU | Return one screen. Hold to return home |
 | Left, right and bottom | Previous, next and play/pause |
@@ -55,11 +57,36 @@ Shuffle keeps the current song playing. Repeat cycles through Off, All and One. 
 
 ### Jump to a lyric
 
-Open **Show Lyrics** from Now Playing or Playback Options. The highlighted line follows playback.
+Open **Show Lyrics** from Now Playing or Playback Options. The highlighted line follows playback. The centered timing control reads **Timings 0ms** before adjustment. The hint below it changes as you browse or adjust timing.
 
 - **With the wheel**, hold center and turn to browse without moving playback. Press center to seek to the selected line. Press MENU to resume following playback without seeking.
 - **With touch**, drag the list to pause automatic scrolling. Once scrolling stops, tap a timed line to jump there or **Live** to resume following playback.
 - **To correct timing**, press center in live view, turn in 100 ms steps and press center or MENU to finish. Line jumps account for this adjustment and preserve the playing or paused state.
+
+### Sleep Timer
+
+From **Now Playing**, hold center to open **Playback Options → Sleep Timer**. Turn the wheel and press center, or tap a row. Choose **5, 10, 15, 30, 45, 60, 90 or 120 minutes**, **End of current song** or **Off**. MENU leaves the current setting unchanged.
+
+- **A duration** sets a deadline. Check the countdown in Now Playing or Playback Options. Time continues while playback is paused and across track or queue changes. At expiry, playback pauses in place without changing the queue, shuffle, repeat or volume.
+- **End of current song** pauses at the track boundary even when repeat is on. Seeking within the track keeps the timer active. Changing songs cancels it. Press Play to replay the finished song or Next to move on.
+- **Off** cancels the timer. Choosing another option replaces it. A cold launch always starts with the timer off.
+
+The native timer uses Expo Audio’s existing player. Android schedules a deadline on the main looper and uses Media3 to pause at the end of an item. iOS uses a wall-clock timer and AVQueuePlayer. Device sleep or app suspension can delay expiry. Rewind rechecks the deadline on return.
+
+Expo Go uses a JavaScript timer in the foreground. For a song-end timer it temporarily loads just that song into the player and retains the full queue in Rewind. Setting or cancelling it can briefly interrupt playback.
+
+### Listening history
+
+- **Music → Recently Played** shows up to 100 distinct available songs, newest qualified play first.
+- **Music → Most Played** shows counts for up to 100 available songs, highest first. Ties use the most recent qualified play, then the track ID.
+
+Turn and press center or tap to play from a snapshot of the list. Later ranking changes leave that queue intact. Selecting the current song preserves playback. Hold center on a song for Track Options.
+
+A session counts once after **30 seconds of listening or half the song**, whichever comes first. Unknown durations use 30 seconds. Rewind compares forward playhead movement with elapsed time. Seeking, pauses and buffering do not earn listening credit. A natural repeat can qualify again. Sparse player updates, short loops and time spent suspended can cause undercounting.
+
+Under **Settings → Listening History**, choose **Clear Recently Played** to keep counts, **Reset Play Counts** to keep recents, or **Clear All Listening History** to clear both. The wheel starts on **Cancel**. Select **Confirm** to proceed. These actions preserve music, playlists, favorites, artwork, metadata, lyrics and elapsed time in Listening Stats.
+
+History stays on this device. On upgrade, SQLite schema 8 adds a history table and indexes in a transaction. Existing listening time stays intact and rankings start empty. Install over the existing app to retain its library.
 
 ## Build from source
 
@@ -78,7 +105,7 @@ Open the QR code in a compatible Expo Go client for a foreground preview. Bring 
 
 ### Install a native build
 
-An installed build includes the local directory module and app-specific media controls. Expo Go has separate storage and cannot validate these features.
+An installed build includes the local directory module, native Sleep Timer and app-specific media controls. Expo Go has separate storage and cannot validate these features.
 
 For Android, install Android Studio, SDK Platform 37, Build Tools 37.0.0, platform-tools, NDK 27.1.12297006 and JDK 17. Configure the Android SDK environment, connect a USB-debugging-enabled device and authorize the computer.
 
@@ -193,6 +220,8 @@ The [tests](tests) generate synthetic tags and media data. They exercise wheel m
 
 A separate live integration check ran the application service on Node with SQLite. LRCLIB returned synchronized timelines for “Yellow” by Coldplay (49 cues) and “I Want to Live” by Borislav Slavov (47 cues). Both were reused with connectivity simulated as unavailable. A synthetic unknown track returned HTTP 404 and fell back to a synthetic embedded cue. No live response bodies are included in the tests.
 
-Earlier Android builds have been tested on physical devices. The 1.1.0 Android production export checks JavaScript bundling. A signed APK and physical-device testing are still pending.
+### Native verification for 1.2.0
 
-On Android, test both a fresh install and an upgrade with an existing library. Check wheel-only setup and recovery after relaunch, editing and system pickers, Playback Options, volume, seeking, transport and wheel sound. Try lyric selection, manual scrolling, Live and offline recovery while playing and paused. Check artwork recovery, background playback, headset controls and interruptions. iOS compatibility remains unverified.
+The Android JavaScript export, Android prebuild, Android and Apple autolinking, and Swift syntax checks passed. A focused Expo Go emulator check covered the empty history screens. Full native compilation, signed APK testing and physical-device verification remain pending. iOS compatibility is unverified.
+
+Before promoting a preview, test a clean Android install and an in-place upgrade from v1.1.0. Check the existing library, artwork, lyrics, playlists, preferences and listening totals. Verify playback and timer expiry with the screen locked, repeat enabled, headset commands and notification controls. Try replacing and cancelling timers, relaunching, and clearing each ranking independently. Check wheel-only recovery, click volume and compact layouts with larger text across all three themes.
