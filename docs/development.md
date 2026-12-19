@@ -96,7 +96,9 @@ The [lyrics service](../src/lyrics/service.js) checks a matching local cache, tr
 
 ## Android release automation
 
-The [Android release workflow](../.github/workflows/android-release.yml) runs on pushes to `main` or from **Actions → Android release → Run workflow** with `main` selected. Only this repository’s main branch can build and publish. Pull requests do not trigger it. One run proceeds at a time. When several pushes arrive, the newest pending run replaces the previous pending run.
+The [Android release workflow](../.github/workflows/android-release.yml) skips pushes to `main` that change only Markdown, `docs/`, issue or pull request templates, or the root `LICENSE`. Any other changed file, including the workflow itself, triggers a run. To run manually, choose **Actions → Android release → Run workflow** and select `main`.
+
+Only this repository’s main branch can build and publish. Pull requests do not trigger it. One run proceeds at a time. When several pushes arrive, the newest pending run replaces the previous pending run.
 
 1. A read-only job installs Node from `.nvmrc`, runs `npm ci`, then runs ESLint and Jest. A failure stops the workflow before Expo authentication.
 2. The runner links the checkout to the existing EAS project and waits for the [preview profile](../eas.json) to produce a standalone APK. EAS manages the increasing Android versionCode separately from the visible app version. The pinned CLI’s Android key creation fallback is disabled on the runner. Recheck that guard before upgrading the CLI.
