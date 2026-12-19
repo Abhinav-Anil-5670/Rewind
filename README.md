@@ -20,7 +20,7 @@ Rewind is an iPod-inspired music player for Android. Pick a folder, turn the whe
 <p align="center">
   <a href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest">Latest stable release</a> ·
   <a href="#install-on-android">Installation</a> ·
-  <a href="docs/demo/rewind-demo.gif">Watch the 23-second demo</a> ·
+  <a href="#see-rewind-in-action">Watch the 23-second demo</a> ·
   <a href="ROADMAP.md">Roadmap</a>
 </p>
 
@@ -29,6 +29,10 @@ Rewind is an iPod-inspired music player for Android. Pick a folder, turn the whe
   <a href="docs/screenshots/cover-flow.webp"><img width="31%" src="docs/screenshots/cover-flow.webp" alt="Cover Flow with Dusk Signal between two angled album covers"></a>
   <a href="docs/screenshots/synchronized-lyrics.webp"><img width="31%" src="docs/screenshots/synchronized-lyrics.webp" alt="Synchronized lyrics with the current line highlighted above the timing control"></a>
 </p>
+
+## See Rewind in action
+
+<p align="center"><img width="300" src="docs/demo/rewind-demo.gif" alt="Android walkthrough from the wheel and album list to Cover Flow, lyrics, playback options and the Midnight theme"></p>
 
 ## Install on Android
 
@@ -103,13 +107,6 @@ In **Settings → Listening History**, clear recent tracks, reset counts or clea
   <a href="docs/screenshots/playback-options.webp"><img width="44%" src="docs/screenshots/playback-options.webp" alt="Playback Options including shuffle, repeat and Sleep Timer"></a>
   <a href="docs/screenshots/settings.webp"><img width="44%" src="docs/screenshots/settings.webp" alt="Settings with touch, haptics and wheel sound controls"></a>
 </p>
-
-</details>
-
-<details>
-<summary>Watch Rewind in motion · 23 seconds, silent</summary>
-
-<p align="center"><img width="360" src="docs/demo/rewind-demo.gif" alt="Android walkthrough from the wheel and album list to Cover Flow, lyrics, playback options and the Midnight theme"></p>
 
 </details>
 
