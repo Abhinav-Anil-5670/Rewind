@@ -33,13 +33,13 @@ test('unique playback sessions, independent clearing, availability, cascade and 
   try {
     const db = await repository(adapter(sql));
     for (const id of ['b', 'a', 'c']) await db.add(track(id));
-    await Promise.all([db.recordPlay('a', 'one', 10), db.recordPlay('a', 'one', 10),
-      db.recordPlay('b', 'two', 10), db.recordPlay('c', 'three', 20)]);
+    await Promise.all([play(db, 'a', 'one', 10), play(db, 'a', 'one', 10),
+      play(db, 'b', 'two', 10), play(db, 'c', 'three', 20)]);
     expect((await db.history(false)).map(t => t.trackId)).toEqual(['c', 'a', 'b']);
-    await db.recordPlay('b', 'four', 15);
+    await play(db, 'b', 'four', 15);
     expect((await db.history(true)).map(t => t.trackId)).toEqual(['c', 'b', 'a']);
     expect((await db.history(false))[0]).toEqual({ trackId: 'b', plays: 2 });
-    await db.recordPlay('b', 'five', 30);
+    await play(db, 'b', 'five', 30);
     sql.exec("UPDATE tracks SET unavailable=1 WHERE id='b'");
     expect(await db.history(false)).toHaveLength(2);
     sql.exec("UPDATE tracks SET unavailable=0 WHERE id='b'");
@@ -50,13 +50,13 @@ test('unique playback sessions, independent clearing, availability, cascade and 
     await reopened.recordPlay('b', 'five', 30);
     expect(await reopened.history(true)).toEqual([]);
     expect((await reopened.history(false))[0].plays).toBe(3);
-    await reopened.recordPlay('c', 'six', 40);
+    await play(reopened, 'c', 'six', 40);
     await reopened.clearHistory('counts');
     expect(await reopened.history(false)).toEqual([]);
     expect(await reopened.history(true)).toEqual([{ trackId: 'c', recentAt: 40 }]);
     await reopened.remove(['c']);
     expect(await reopened.history(true)).toEqual([]);
-    await reopened.recordPlay('b', 'seven', 50);
+    await play(reopened, 'b', 'seven', 50);
     await reopened.clearHistory('all');
     expect(await reopened.history(true)).toEqual([]);
     expect(await reopened.history(false)).toEqual([]);
@@ -70,7 +70,7 @@ test('history caps apply after unavailable filtering', async () => {
     const db = await repository(adapter(sql));
     for (let i = 0; i < 102; i++) {
       await db.add(track(String(i)));
-      await db.recordPlay(String(i), String(i), i);
+      await play(db, String(i), String(i), i);
     }
     sql.exec("UPDATE tracks SET unavailable=1 WHERE id='101'");
     for (const recent of [true, false]) {
@@ -82,25 +82,77 @@ test('history caps apply after unavailable filtering', async () => {
   } finally { sql.close(); }
 });
 
-test('thresholds, checkpoint restore and clearing during a session', async () => {
-  expect([0, -1, undefined, Infinity, 120, 50, 3].map(qualification)).toEqual([30, 30, 30, 30, 30, 25, 1.5]);
-  const db = { recordPlay: jest.fn(async () => {}), clearHistory: jest.fn(async () => {}) };
+async function play(db, id, token, at) {
+  await db.recordStart(id, token, at);
+  await db.recordPlay(id, token, at);
+}
+
+test('schema 8 preserves old counts and independently commits recent starts and guarded qualifications', async () => {
+  const sql = new DatabaseSync(':memory:');
+  try {
+    const db = await repository(adapter(sql));
+    for (const id of ['a', 'b', 'c', 'd']) await db.add(track(id));
+    sql.exec("INSERT INTO playback_history VALUES ('a', 1, 7, 1, 'legacy')");
+    const reopened = await repository(adapter(sql));
+    await reopened.recordStart('a', 'legacy', 2);
+    await reopened.recordPlay('a', 'legacy', 3);
+    expect(await reopened.history(true)).toEqual([{ trackId: 'a', recentAt: 1 }]);
+    const ids = ['a', 'b', 'c', 'a', 'd'];
+    for (const [index, id] of ids.entries()) await reopened.recordStart(id, String(index), 10 + index);
+    await reopened.recordStart('a', '3', 90);
+    await reopened.recordStart('a', '0', 10);
+    await reopened.recordPlay('a', '0', 91);
+    expect(await reopened.history(false)).toEqual([{ trackId: 'a', plays: 7 }]);
+    const restored = await repository(adapter(sql));
+    expect((await restored.history(true)).map(t => t.trackId)).toEqual(['d', 'a', 'c', 'b']);
+    await Promise.all([restored.recordPlay('a', '3', 92), restored.recordPlay('a', '3', 93)]);
+    expect((await restored.history(true))[1]).toEqual({ trackId: 'a', recentAt: 13 });
+    expect(await restored.history(false)).toEqual([{ trackId: 'a', plays: 8 }]);
+    await restored.clearHistory('recent');
+    await restored.recordPlay('d', '4', 94);
+    expect(await restored.history(true)).toEqual([]);
+    expect(await restored.history(false)).toHaveLength(2);
+    await restored.recordStart('c', 'later', 95);
+    await restored.clearHistory('counts');
+    await restored.recordPlay('c', 'later', 96);
+    expect(await restored.history(false)).toEqual([]);
+    expect(await restored.history(true)).toEqual([{ trackId: 'c', recentAt: 95 }]);
+    await restored.recordStart('b', 'last', 97);
+    await restored.clearHistory('all');
+    await restored.recordPlay('b', 'last', 98);
+    expect(await restored.history(false)).toEqual([]);
+    expect(sql.prepare('PRAGMA integrity_check').get().integrity_check).toBe('ok');
+    expect(sql.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+  } finally { sql.close(); }
+});
+
+test('only trustworthy durations qualify, including after a checkpoint or clearing just recency', async () => {
+  expect([0, -1, undefined, Infinity, NaN].map(qualification)).toEqual(Array(5).fill(Infinity));
+  expect([30, 60, 120, 240, 360, 600].map(qualification)).toEqual([15, 30, 60, 120, 180, 300]);
+  const db = { recordStart: jest.fn(async () => {}), recordPlay: jest.fn(async () => {}),
+    clearHistory: jest.fn(async () => {}) };
   const h = new PlayHistory(db, jest.fn(), jest.fn());
+  h.begin('a', { id: 'a', token: 'legacy', seconds: 30, counted: true });
+  h.observe('a', true, 130, 240);
+  expect(db.recordStart).not.toHaveBeenCalled();
   h.begin('a');
-  h.credit('a', 29.9, 180);
+  h.observe('a', true, 40, 0);
+  h.begin('a', { ...h.session });
+  h.observe('a', true, 79, 240);
   expect(db.recordPlay).not.toHaveBeenCalled();
-  h.begin('a', h.session);
-  h.credit('a', 0.1, 180);
-  h.credit('a', 31, 180);
+  await h.clear('recent');
+  h.observe('a', true, 1, 240);
+  expect(db.recordStart).toHaveBeenCalledTimes(1);
+  expect(db.recordPlay).toHaveBeenCalledTimes(1);
   await h.clear('all');
-  h.credit('a', 31, 180);
-  expect(db.recordPlay).toHaveBeenCalledTimes(1);
+  h.observe('a', true, 120, 240);
+  expect(db.recordStart).toHaveBeenCalledTimes(1);
   h.begin('a');
-  h.credit('a', 1, 3);
+  h.observe('a', true, 1, 3);
   await h.clear('counts');
-  h.credit('a', 1, 3);
+  h.observe('a', true, 1, 3);
   expect(db.recordPlay).toHaveBeenCalledTimes(1);
   h.begin('a');
-  h.credit('a', 1.5, 3);
+  h.observe('a', true, 1.5, 3);
   expect(db.recordPlay).toHaveBeenCalledTimes(2);
 });

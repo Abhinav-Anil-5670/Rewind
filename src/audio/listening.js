@@ -1,11 +1,16 @@
-// Only count forward native playhead movement following a playing sample.
-// Wall time bounds credit for external seeks. Explicit app seeks break the pair.
-export function playedSeconds(previous, current) {
+// Native timestamps measure media progress. JS delivery can be late and
+// then bursty. Carry a bounded timing difference across consecutive samples
+// instead of throwing out every fast callback after a delayed one.
+function movement(previous, current) {
   if (!previous?.playing || previous.id !== current.id) return 0;
   const elapsed = (current.at - previous.at) / 1000;
   const advance = current.position - previous.position;
-  if (advance <= 0 || elapsed <= 0 || advance > elapsed + 0.15) return 0;
-  return Math.min(advance, elapsed);
+  if (!Number.isFinite(advance) || advance <= 0 || elapsed < 0) return 0;
+  const balance = (previous.balance ?? 0) + elapsed - advance;
+  if (balance < -0.15) return 0; // A discontinuity, e.g. a remote seek.
+  current.balance = Math.min(1, balance);
+  // Bound cumulative credit by both the clock and the advancing playhead.
+  return Math.max(0, advance + Math.min(balance, 0) - Math.min(previous.balance ?? 0, 0));
 }
 
 export class Listening {
@@ -27,7 +32,8 @@ export class Listening {
 
   sample(id, position, playing, at = performance.now()) {
     const current = { id, position, playing, at };
-    const seconds = playedSeconds(this.last, current);
+    if (playing && this.last?.playing && this.last.id === id && this.last.position === position) return 0;
+    const seconds = movement(this.last, current);
     this.last = current;
     if (!seconds || !this.totals.has(id)) return 0;
     this.totals.set(id, this.totals.get(id) + seconds);

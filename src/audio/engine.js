@@ -268,7 +268,7 @@ export class Playback {
     if (!current || this.pending?.issuing) return;
     // A transition may overtake queued buffering, seek or finish events.
     const changed = current !== this.state.current;
-    if ((changed || this.pending || status.error || didJustFinish) && list.currentIndex !== currentIndex) return;
+    if (list.currentIndex !== currentIndex) return;
     // A confirmed remote skip supersedes a pending restore or wheel skip.
     if (this.pending && currentIndex !== this.pending.index) this.pending = null;
     if (changed || didJustFinish || playing) {
@@ -299,8 +299,9 @@ export class Playback {
         duration > 0 && position < last.position && last.position >= duration * 0.75 &&
         position < duration * 0.25 && Math.abs(duration - last.position + position - elapsed) <= 0.15;
       if (changed || wrap || (this.state.ended && playing)) this.history.begin(current);
-      const seconds = this.listening.sample(current, position, playing && !didJustFinish, now);
-      this.history.credit(current, seconds, duration || this.catalog.byId.get(current)?.duration);
+      const audible = playing === true && !didJustFinish;
+      const seconds = this.listening.sample(current, position, audible, now);
+      this.history.observe(current, audible, seconds, duration || this.catalog.byId.get(current)?.duration);
     }
 
     if (changed) {

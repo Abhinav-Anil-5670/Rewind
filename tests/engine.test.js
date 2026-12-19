@@ -43,7 +43,8 @@ function setup(saved = {}, loaded = true) {
     instances.push(native);
     return native;
   });
-  const db = { save: jest.fn(async () => {}), listen: jest.fn(async () => {}) };
+  const db = { save: jest.fn(async () => {}), listen: jest.fn(async () => {}),
+    recordStart: jest.fn(async () => {}), recordPlay: jest.fn(async () => {}) };
   const engine = new Playback(db, catalog, saved, jest.fn());
   return { engine, instances, db };
 }
@@ -751,4 +752,94 @@ test('end of song respects cancellation, decoding errors, removals and a missing
     expect(engine.state.sleep).toBeNull();
     expect(engine.native).toBeNull();
   } finally { engine.close(); }
+});
+
+test('confirmed play records once before progress, including a short skip and native advance', async () => {
+  const { engine, instances, db } = setup({ original: ids, current: 'a' });
+  try {
+    await engine.start();
+    const [list] = instances;
+    engine.select(ids, 'a');
+    list.event({ ...list.currentStatus, playing: true, isBuffering: true });
+    list.event({ ...list.currentStatus, playing: true, isLoaded: false });
+    expect(db.recordStart).not.toHaveBeenCalled();
+    const start = { ...list.currentStatus, playing: true };
+    list.event(start);
+    await Promise.resolve();
+    expect(engine.state.historyRevision).toBe(1);
+    expect(db.recordStart).toHaveBeenCalledTimes(1);
+    list.event({ ...start, playing: false, currentTime: 2 });
+    list.event({ ...start, currentTime: 2 });
+    engine.select(ids, 'a');
+    list.currentIndex = 1;
+    list.event({ ...start, currentIndex: 1 });
+    list.event(start);
+    list.event({ ...start, didJustFinish: true, currentTime: 100 });
+    expect(db.recordStart.mock.calls.map(([id]) => id)).toEqual(['a', 'b']);
+    expect(db.recordPlay).not.toHaveBeenCalled();
+    expect(engine.state.current).toBe('b');
+  } finally { engine.close(); }
+});
+
+test('decoder failure before start cannot enter either ranking', () => {
+  const { engine, instances, db } = setup();
+  try {
+    engine.select(ids, 'a');
+    const [list] = instances;
+    list.event({ ...list.currentStatus, playing: true, error: 'corrupt' });
+    expect(db.recordStart).not.toHaveBeenCalled();
+    expect(db.recordPlay).not.toHaveBeenCalled();
+  } finally { engine.close(); }
+});
+
+test('delayed, burst and sparse native samples qualify at half, before completion', async () => {
+  jest.useFakeTimers();
+  const { engine, instances, db } = setup();
+  try {
+    engine.select(['a'], 'a');
+    const [list] = instances;
+    function emit(ms, currentTime, didJustFinish = false) {
+      jest.advanceTimersByTime(ms);
+      Object.assign(list.snapshot, { currentTime, duration: 20, playing: !didJustFinish, didJustFinish });
+      list.event(list.currentStatus);
+    }
+    emit(0, 0);
+    emit(540, 0.3);
+    emit(60, 0.6);
+    emit(0, 0.6);
+    engine.setForeground(false);
+    emit(9200, 9.8);
+    expect(db.recordPlay).not.toHaveBeenCalled();
+    emit(200, 10);
+    expect(db.recordPlay).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    expect(engine.state.historyRevision).toBe(2);
+    engine.setForeground(true);
+    emit(10000, 20, true);
+    emit(0, 20, true);
+    expect(db.recordPlay).toHaveBeenCalledTimes(1);
+  } finally { engine.close(); jest.useRealTimers(); }
+});
+
+test('four minutes requires two minutes of movement, ignoring remote jumps and paused time', () => {
+  jest.useFakeTimers();
+  const { engine, instances, db } = setup();
+  try {
+    engine.select(ids, 'a');
+    const [list] = instances;
+    function emit(ms, currentTime, playing = true) {
+      jest.advanceTimersByTime(ms);
+      list.event({ ...list.currentStatus, currentTime, duration: 240, playing });
+    }
+    emit(0, 0);
+    emit(30000, 30);
+    emit(0, 180);
+    emit(0, 40);
+    emit(10000, 50, false);
+    emit(60000, 50);
+    emit(77600, 127.6);
+    expect(db.recordPlay).not.toHaveBeenCalled();
+    emit(2400, 130);
+    expect(db.recordPlay).toHaveBeenCalledTimes(1);
+  } finally { engine.close(); jest.useRealTimers(); }
 });
