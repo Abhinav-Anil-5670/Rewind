@@ -1,0 +1,81 @@
+name: Bug report
+description: Report a problem while using Rewind.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This report is public.** Use fictional examples. Do not attach music, lyrics, private artwork, credentials or personal information. Remove file paths, account names and notifications from images and logs.
+  - type: input
+    id: version
+    attributes:
+      label: Rewind version
+      placeholder: "Version or preview tag"
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device manufacturer and model
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Android version or other operating system version
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Installation source
+      options:
+        - GitHub stable APK
+        - GitHub pre-release APK
+        - Local native build
+        - Expo Go
+        - Other or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What went wrong?
+      description: Describe the problem and how often it happens.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with the screen you opened. Mention wheel or touch input.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Relevant details
+      description: Answer only the questions that fit the issue.
+      placeholder: |
+        Playback — Was the screen locked or the app in the background? Bluetooth or speakers?
+        Library — Did the folder permission change? Local storage or another provider?
+        Tags — Which audio and artwork formats were involved?
+        Lyrics — Embedded or online? Were you connected?
+        Wheel sound — Were system sounds, silent mode or Do Not Disturb enabled?
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots, screen recordings or relevant logs
+      description: Attach only redacted material that is safe to share publicly.

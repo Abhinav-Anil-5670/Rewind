@@ -1,0 +1,39 @@
+name: Feature request
+description: Suggest a change to the listening experience.
+title: "[Idea] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [roadmap](https://github.com/Abhinav-Anil-5670/Rewind/blob/main/ROADMAP.md) and existing issues first. Suggestions help shape priorities but do not guarantee implementation. Keep private media and personal information out of this public discussion.
+  - type: input
+    id: feature
+    attributes:
+      label: Proposed feature
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+      description: Tell us about a specific moment when listening or managing your music.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: How should it work?
+      description: Describe the expected behavior, including wheel controls where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: benefit
+    attributes:
+      label: How would this improve Rewind?
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or references
+      description: Share other approaches, workarounds or public links if useful.
