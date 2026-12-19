@@ -8,9 +8,9 @@ export function FooterButton({ finish, label, onPress, accessibilityLabel, acces
     style={({ pressed }) => [styles.button, timing && styles.timing, { opacity: pressed ? 0.64 : 1 }]}>
     {({ pressed }) => <LinearGradient colors={plain ? [finish.paper, finish.paper] :
       pressed ? finish.header : [finish.header[1], finish.header[0]]}
-      style={[styles.face, timing && { paddingHorizontal: 4 }, { borderColor: plain ? finish.paper : finish.rule }]}>
+      style={[styles.face, timing && styles.timingFace, { borderColor: plain ? finish.paper : finish.rule }]}>
       <Text numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.35}
-        style={{ fontSize: 13, fontWeight: '600', color: finish.ink }}>{label}</Text>
+        style={[{ fontSize: 13, fontWeight: '600', color: finish.ink }, timing && styles.centered]}>{label}</Text>
     </LinearGradient>}
   </Pressable>;
 }
@@ -26,7 +26,7 @@ export function TimingDirection({ label, finish, direction, reduced, onPress }) 
     return () => fade.stop();
   }, [selected, reduced, opacity]);
   return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected }}
-    onPress={onPress} style={({ pressed }) => [styles.side, { opacity: pressed ? 0.65 : 1 }]}>
+    onPress={onPress} style={({ pressed }) => [styles.side, label === 'Later' ? styles.left : styles.right, { opacity: pressed ? 0.65 : 1 }]}>
     <View style={styles.direction}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,
         { opacity, borderRadius: 3, backgroundColor: finish.timingTint }]} />
@@ -46,9 +46,13 @@ export default function PlaybackFooter({ finish, hint, children }) {
 }
 
 const styles = StyleSheet.create({
-  side: { flex: 1, height: 29, alignItems: 'center', justifyContent: 'center' },
+  left: { left: 0 },
+  right: { right: 0 },
+  side: { position: 'absolute', width: '25%', height: 29, alignItems: 'center', justifyContent: 'center' },
   direction: { maxWidth: '100%', paddingHorizontal: 5, paddingVertical: 1 },
-  timing: { width: '50%', maxWidth: 145 },
+  timing: { maxWidth: '50%' },
+  timingFace: { paddingHorizontal: 6, alignItems: 'center' },
+  centered: { textAlign: 'center' },
   footer: { height: 46, alignItems: 'center', justifyContent: 'center' },
   actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', width: '100%' },
   button: { flexShrink: 1, justifyContent: 'center', height: 29 },

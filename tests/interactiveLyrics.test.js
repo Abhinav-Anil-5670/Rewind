@@ -99,7 +99,7 @@ test('offset inversion and bounds respect combined timestamps, blanks and track 
   expect(cuePosition(null, 0, 10)).toBeNull();
 });
 
-test.each([0, 100, -100, 250, -500])('centered timing label and instructions at %i ms', async advance => {
+test.each([0, 100, -100, 250, -500, 900, -900, 1000, -1000, 5000, -5000])('centered timing label and instructions at %i ms', async advance => {
   loadLyrics.mockResolvedValueOnce({ ...ready, advance });
   const { props, wheel } = setup();
   await render(<Lyrics {...props} />);
