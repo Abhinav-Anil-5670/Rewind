@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, useWindowDimensions, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import PlaybackFooter, { FooterButton } from '../components/PlaybackFooter';
 import Artwork from '../components/Artwork';
 import { clamp, repeatLabels } from '../audio/queue';
 
@@ -40,15 +41,16 @@ export function Timeline({ engine, finish, compact = false }) {
   );
 }
 
-export default function NowPlaying({ engine, playback, track, finish, retro, width, height, seekMode, onMode, options, showLyrics }) {
+export default function NowPlaying({ engine, playback, track, finish, retro, width, height, seekMode, onMode, options, showLyrics, touchscreen = true }) {
   const { volume, error, loading, playing, ended, order, repeat, shuffled } = playback;
-  // The LCD height includes the navigation header. Budget the header (45),
-  // lyrics (34), timeline (44), controls (45) and artwork padding (8).
-  const compact = height < 275;
-  const small = height < 261;
-  const controlStyle = [styles.control, small && { minHeight: 36 }];
-  const size = Math.max(42, Math.min(105, width * 0.29, height - 176));
-  const secondary = { color: finish.muted, fontSize: 12 };
+  const { fontScale } = useWindowDimensions();
+  const compact = height < 290;
+  const small = height < 275;
+  const controlStyle = [styles.control, { minHeight: small ? 34 : 40 }];
+  // Reserve the same footer in both modes. A long title uses a second line only when it fits.
+  const space = height - 45 - 46 - (small ? 70 : 80) - (compact ? 4 : 12);
+  const size = Math.max(40, Math.min(105, width * 0.29, space));
+  const secondary = { color: finish.muted, fontSize: space < 78 ? 11 : 12 };
   const status = loading ? 'Loading…' : ended ? 'Finished' : playing ? 'Playing' : 'Paused';
   const controls = [
     [shuffled ? 'Shuffle On' : 'Shuffle Off', () => engine.shuffle()],
@@ -69,21 +71,20 @@ export default function NowPlaying({ engine, playback, track, finish, retro, wid
       style={[styles.info, compact && { paddingVertical: 2 }]} onPress={options}>
       <Artwork album={track} retro={retro} size={size} />
       <View style={[styles.copy, compact && { gap: 0 }]}>
-        <Text numberOfLines={2} style={[styles.title, { color: finish.ink }]}>{track.title}</Text>
+        <Text numberOfLines={space >= 104 * fontScale ? 2 : 1} style={[styles.title, { color: finish.ink, fontSize: space < 78 ? 15 : 17 }]}>{track.title}</Text>
         <Text numberOfLines={1} style={{ color: finish.ink, fontSize: 14 }}>{track.artist}</Text>
         <Text numberOfLines={1} style={secondary}>{track.album}</Text>
-        <Text style={secondary}>{error || status + '  ·  ' + (order.indexOf(track.id) + 1) + ' of ' + order.length}</Text>
+        <Text numberOfLines={error ? 2 : 1} style={secondary}>{error || status + '  ·  ' + (order.indexOf(track.id) + 1) + ' of ' + order.length}</Text>
       </View>
     </Pressable>
-    <Pressable accessibilityRole="button" accessibilityLabel="Show Lyrics" accessibilityHint="Or hold center and select Show Lyrics"
-      onPress={showLyrics} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', minHeight: small ? 30 : 34, justifyContent: 'center', paddingHorizontal: 14 }}>
-      <Text style={{ color: finish.ink, fontSize: 13, fontWeight: '700' }}>Show Lyrics</Text>
-      <Text numberOfLines={1} style={{ color: finish.muted, fontSize: 10, marginLeft: 10, flexShrink: 1 }}>Hold center for options</Text>
-    </Pressable>
+    <PlaybackFooter finish={finish} hint="Hold center for more options">
+      {touchscreen && <FooterButton finish={finish} label="Show Lyrics" onPress={showLyrics}
+        accessibilityHint="Or hold center and select Show Lyrics" />}
+    </PlaybackFooter>
     <Timeline engine={engine} finish={finish} compact={small} />
     <View style={[styles.tools, { borderColor: finish.rule }]}>
       {controls.map(([label, press]) => <Pressable key={label} accessibilityRole="button" onPress={press} style={controlStyle}>
-        <Text style={{ color: finish.ink, fontSize: 12, fontWeight: '600' }}>{label}</Text>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: finish.ink, fontSize: 12, fontWeight: '600' }}>{label}</Text>
       </Pressable>)}
       <Pressable style={controlStyle} onPress={onMode} onLongPress={volumeOptions}
         accessibilityRole="adjustable" accessibilityLabel={'Player volume, wheel controls ' + (seekMode ? 'seek' : 'volume')}
@@ -91,7 +92,7 @@ export default function NowPlaying({ engine, playback, track, finish, retro, wid
         accessibilityHint="Tap to change wheel mode. Hold for volume buttons."
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={event => adjustment(event, adjust)}>
-        <Text style={{ color: finish.ink, fontSize: 12, fontWeight: '600' }}>
+        <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: finish.ink, fontSize: 12, fontWeight: '600' }}>
           {seekMode ? 'Seek' : 'Vol ' + Math.round(volume * 100) + '%'}
         </Text>
       </Pressable>
@@ -104,7 +105,7 @@ const styles = StyleSheet.create({
   info: { flexDirection: 'row', alignItems: 'center', gap: 12, flexGrow: 1, paddingVertical: 6 },
   copy: { flex: 1, gap: 2 },
   title: { fontSize: 17, fontWeight: '700' },
-  seek: { minHeight: 44, justifyContent: 'center', gap: 4 },
+  seek: { minHeight: 40, justifyContent: 'center', gap: 4 },
   track: { height: 8, borderRadius: 4, overflow: 'hidden' },
   times: { flexDirection: 'row', justifyContent: 'space-between' },
   tools: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },

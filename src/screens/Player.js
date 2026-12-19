@@ -3,6 +3,7 @@ import { Keyboard, BackHandler, Pressable, ScrollView, StyleSheet, Text, useWind
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeInLeft, FadeInRight, useReducedMotion } from 'react-native-reanimated';
+import SleepIndicator from '../components/SleepIndicator';
 import DeviceShell from '../components/DeviceShell';
 import ClickWheel from '../components/ClickWheel';
 import MenuList from '../components/MenuList';
@@ -90,7 +91,8 @@ function Ready() {
   const { current, order, shuffled, repeat } = playback;
   const menuPlayback = useMemo(() => ({ current, order, shuffled, repeat }),
     [current, order, shuffled, repeat]);
-  const transport = ['Track', 'Playback', 'Playback Options', 'Queue', 'Playlists'].includes(page) ? menuPlayback : emptyPlayback;
+  const transport = page === 'Playback Options' || page === 'Sleep Timer' ? playback :
+    ['Track', 'Playback', 'Queue', 'Playlists'].includes(page) ? menuPlayback : emptyPlayback;
   const scanLabel = page === 'Settings' ? scanProgress : null;
   const rows = useMemo(() => menuRows({ page, id, listId, query, fromPlayer }, settings, catalog, transport,
     session.lists, statsClock ? totals : undefined, scanLabel, { folder, job }),
@@ -194,7 +196,7 @@ function Ready() {
     if (flow) return openAlbum(i);
     if (!count) return songs.length ? open(frame('Songs', null, 'All Songs')) : musicFolder.rescan();
     const row = rows[i];
-    if (!row) return;
+    if (!row || row.disabled) return;
     if (row.destination) return open(row.destination, i);
     if (row.track && !row.action) return pickSong(row, i);
     if (page !== 'Welcome') dispatch({ type: 'select', index: i, count, ids });
@@ -221,6 +223,9 @@ function Ready() {
       case 'wheelVolume': return setAdjusting(settings.wheelSound && !volumeMode);
       case 'sound': return configure({ wheelSound: !settings.wheelSound });
       case 'haptics': return configure({ haptics: !settings.haptics });
+      case 'timer':
+        engine.sleep.set(row.option);
+        return back();
       case 'shuffle': return engine.shuffle();
       case 'repeat': return engine.repeat();
       case 'shuffleAll':
@@ -317,7 +322,7 @@ function Ready() {
     </View>;
     if (lyrics) return <Lyrics key={track.id} track={track} db={session.db} engine={engine}
       finish={finish} reduced={reduced} actionRef={lyricAction} />;
-    if (now) return <NowPlaying showLyrics={() => open(frame('Lyrics'))} engine={engine} playback={playback} track={track} finish={finish}
+    if (now) return <NowPlaying touchscreen={touchscreen} showLyrics={() => open(frame('Lyrics'))} engine={engine} playback={playback} track={track} finish={finish}
       retro={retro} width={width} height={height} seekMode={seekMode} onMode={toggleMode} options={() => options(index)} />;
     if (flow) return <CoverFlow albums={albums} index={index} openAlbum={openAlbum}
       changeIndex={i => { if (i !== index) tick(); dispatch({ type: 'select', index: i, count, ids }); }}
@@ -383,6 +388,7 @@ function Ready() {
         <Text numberOfLines={1} accessibilityRole="header" style={[styles.heading, { color: finish.ink, flex: 1 }]}>
           {progress ? 'Import Music' : isHome ? 'Main Menu' : page === 'Playlist' ? actions.list?.name : route.title}
         </Text>
+        {now && playback.sleep && !musicFolder?.job && <SleepIndicator timer={playback.sleep} compact color={finish.muted} />}
         {track && <Text style={{ color: finish.ink }}>{status}</Text>}
         {!preparing && musicFolder?.job && <Pressable accessibilityRole="button" accessibilityLabel="Stop folder scan"
           onPress={musicFolder.rescan} style={styles.retry}>

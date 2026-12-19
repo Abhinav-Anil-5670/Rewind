@@ -4,6 +4,7 @@ import { getNetworkStateAsync } from 'expo-network';
 import { readEmbedded } from '../library/files';
 import { loadLyrics } from '../lyrics/service';
 import { adjustmentSteps } from '../audio/clicks';
+import PlaybackFooter, { FooterButton } from '../components/PlaybackFooter';
 import LyricLines from './LyricLines';
 import { activeLine, cuePosition } from '../lyrics/timing';
 import { Timeline } from './NowPlaying';
@@ -108,20 +109,17 @@ function LyricsPanel({ duration, track, engine, db, finish, reduced, actionRef }
     {status === 'ready' ? <>
       <LyricLines {...{ engine, cues, advance, finish, reduced, cursor, seek }}
         manual={mode === 'manual'} onDrag={() => setMode('manual')} />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-around', minHeight: 32, borderTopWidth: 1, borderColor: finish.rule }}>
-        {mode === 'follow' && <TimingButton label="Hold center · Browse" finish={finish} press={browse} />}
-        {(browsing || mode === 'manual') && <TimingButton label="Live" finish={finish} press={follow} />}
-        {tuning && <TimingButton label="Later" finish={finish} press={() => adjust(-100)} />}
-        {browsing ? <TimingButton label="Seek here" finish={finish} press={action} /> :
-          <Pressable accessibilityRole="button" accessibilityLabel={tuning ? 'Finish timing' : 'Adjust lyrics timing'}
-          accessibilityValue={{ text: advance + ' milliseconds' }} onPress={() => setMode(tuning ? 'follow' : 'timing')}
-          style={{ flex: 1, minHeight: 32, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 12, fontWeight: '600', color: finish.ink, textAlign: 'center' }}>
-            {saveFailed ? 'Unsaved' : tuning ? 'Done' : 'Timing'} · {advance > 0 ? '+' : ''}{advance} ms
-          </Text>
-        </Pressable>}
-        {tuning && <TimingButton label="Earlier" finish={finish} press={() => adjust(100)} />}
-      </View>
+      <PlaybackFooter finish={finish} hint={saveFailed ? 'Timing could not be saved' :
+        browsing ? 'Center to seek · MENU to cancel' : tuning ? 'Turn to adjust · Center to finish' :
+          mode === 'manual' ? 'Tap a line or return to Live' : 'Hold center to browse'}>
+        {(browsing || mode === 'manual') && <FooterButton finish={finish} label="Live" onPress={follow} plain />}
+        {tuning && <FooterButton finish={finish} label="Later" onPress={() => adjust(-100)} plain />}
+        {browsing ? <FooterButton finish={finish} label="Seek here" onPress={action} /> :
+          <FooterButton finish={finish} label={'Timings ' + (advance > 0 ? '+' : '') + advance + 'ms'}
+            accessibilityLabel={tuning ? 'Finish timing' : 'Adjust lyrics timing'}
+            accessibilityHint={advance + ' milliseconds'} onPress={() => setMode(tuning ? 'follow' : 'timing')} />}
+        {tuning && <FooterButton finish={finish} label="Earlier" onPress={() => adjust(100)} plain />}
+      </PlaybackFooter>
     </> : <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>
       <Text accessibilityLiveRegion="polite" style={{ color: finish.ink, textAlign: 'center' }}>{status === 'loading' ? 'Loading lyrics...' : status === 'instrumental' ? 'This track is instrumental' : "Couldn't get lyrics"}</Text>
@@ -130,13 +128,6 @@ function LyricsPanel({ duration, track, engine, db, finish, reduced, actionRef }
           <Text style={{ color: finish.ink, fontWeight: '700' }}>Retry</Text>
         </Pressable>}
     </ScrollView>}
-    <Timeline engine={engine} finish={finish} />
+    <Timeline engine={engine} finish={finish} compact />
   </View>;
-}
-
-function TimingButton({ label, finish, press }) {
-  return <Pressable accessibilityRole="button" onPress={press}
-    style={{ minWidth: 50, minHeight: 32, flexShrink: 1, alignItems: 'center', justifyContent: 'center' }}>
-    <Text style={{ color: finish.ink, fontSize: 13 }}>{label}</Text>
-  </Pressable>;
 }

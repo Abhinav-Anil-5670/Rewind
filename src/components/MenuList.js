@@ -1,3 +1,4 @@
+import SleepIndicator from './SleepIndicator';
 import WheelVolume from './WheelVolume';
 import { memo, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -111,7 +112,7 @@ export default function MenuList({ adjusting, setVolume, menuRef, viewport, reve
 const rowKey = item => item.id;
 const MenuRow = memo(function MenuRow({ row, i, active, status, finish, callbacks, retro, rowHeight }) {
   const color = active ? finish.inverse : finish.ink;
-  return <Pressable key={row.id} accessibilityRole={row.action === 'theme' ? 'radio' : row.action === 'membership' ? 'checkbox' : 'button'} accessibilityLabel={row.title} accessibilityHint={row.track ? row.track.artist + '. Hold for track options.' : row.album?.artist}
+  return <Pressable key={row.id} accessibilityRole={row.action === 'theme' || row.action === 'timer' ? 'radio' : row.action === 'membership' ? 'checkbox' : 'button'} accessibilityLabel={row.title} accessibilityHint={row.track ? row.track.artist + '. Hold for track options.' : row.album?.artist}
     accessibilityState={{ selected: active, disabled: !!row.disabled, checked: row.checked }}
     accessibilityValue={status || row.detail ? { text: [row.detail, status].filter(Boolean).join(', ') } : undefined} disabled={row.disabled}
     accessibilityActions={row.track ? [{ name: 'options', label: 'Track options' }] : undefined}
@@ -130,6 +131,7 @@ const MenuRow = memo(function MenuRow({ row, i, active, status, finish, callback
         {row.subtitle ?? row.album.artist}
       </Text>}
     </View>
+    {row.timer !== undefined && <SleepIndicator timer={row.timer} color={color} />}
     {row.detail && <Text style={{ color: active ? color : finish.muted, fontSize: 13 }}>{row.detail}</Text>}
     {status && <>
       <Text numberOfLines={1} adjustsFontSizeToFit style={{ maxWidth: '43%', color: active ? color : finish.muted,

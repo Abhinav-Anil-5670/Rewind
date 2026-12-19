@@ -1,3 +1,4 @@
+import { sleepMinutes } from '../audio/sleep';
 import { albumKey } from '../library/catalog';
 import { repeatLabels } from '../audio/queue';
 import { FAVORITES, search } from '../library/collections';
@@ -116,12 +117,21 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
         ...row, detail: formatTime(totals.get(row.id)),
       }));
     case 'Queue': return trackLinks(order.map(id => byId.get(id)).filter(Boolean));
+    case 'Sleep Timer': {
+      const selected = playback.sleep?.track ? 'song' : playback.sleep?.minutes ?? 0;
+      return [0, ...sleepMinutes, 'song'].map(option => ({
+        id: 'timer-' + option, action: 'timer', option, checked: option === selected,
+        title: option === 'song' ? 'End of current song' : option ? option + ' minutes' : 'Off',
+        disabled: option === 'song' && (!current || !!playback.error || playback.ended || playback.loading),
+      }));
+    }
     case 'Playback Options':
     case 'Playback': return [
       { id: 'shuffle', title: 'Shuffle', detail: shuffled ? 'On' : 'Off', action: 'shuffle' },
       { id: 'repeat', title: 'Repeat', detail: repeatLabels[repeat], action: 'repeat' },
       ...(route.page === 'Playback Options' ? [
-        action('lyrics', 'Show Lyrics'), action('trackActions', 'Track Options'),
+        action('lyrics', 'Show Lyrics'), { ...link('Sleep Timer'), timer: playback.sleep ?? null },
+        action('trackActions', 'Track Options'),
       ] : [link('Queue')]),
     ];
     case 'Track': return [

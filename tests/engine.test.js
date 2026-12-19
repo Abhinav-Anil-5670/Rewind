@@ -550,3 +550,102 @@ test.each([false, true])('seeking and changing shuffle order preserve track and 
     engine.close();
   }
 });
+
+test('one absolute sleep deadline survives track changes and foreground expiry without autoplay', () => {
+  jest.useFakeTimers();
+  const { engine, instances, db } = setup();
+  try {
+    engine.select(ids, 'a');
+    engine.sleep.set(5);
+    engine.sleep.set(10);
+    const deadline = engine.state.sleep.deadline;
+    engine.skip(1);
+    engine.shuffle();
+    engine.repeat();
+    engine.volume(0.45);
+    expect(engine.state.sleep.deadline).toBe(deadline);
+    const list = instances.at(-1);
+    Object.assign(list.snapshot, { playing: true, currentTime: 37 });
+    list.event(list.currentStatus);
+    list.pause.mockImplementation(() => { list.snapshot.playing = false; });
+    const { order, repeat } = engine.state;
+    engine.setForeground(false);
+    jest.setSystemTime(deadline + 3000);
+    engine.setForeground(true);
+    expect(list.pause).toHaveBeenCalledTimes(1);
+    expect(engine.state).toMatchObject({ playing: false, order, repeat, current: 'b', volume: 0.45, shuffled: true, sleep: null });
+    expect(engine.clock.position).toBe(37);
+    const saved = db.save.mock.calls.at(-1)[1];
+    expect(saved.sleep).toBeUndefined();
+    const restart = setup(saved);
+    expect(restart.engine.sleep.value).toBeNull();
+    restart.engine.close();
+  } finally { engine.close(); jest.useRealTimers(); }
+});
+
+test('paused sleep expiry, cancellation and replacement do not issue transport commands', async () => {
+  jest.useFakeTimers();
+  const { engine, instances } = setup({ original: ids, current: 'a' });
+  try {
+    await engine.start();
+    engine.sleep.set(5);
+    engine.sleep.set(10);
+    jest.advanceTimersByTime(300000);
+    expect(engine.state.sleep.minutes).toBe(10);
+    engine.sleep.set(0);
+    jest.advanceTimersByTime(300000);
+    expect(engine.state.sleep).toBeNull();
+    engine.sleep.set(5);
+    jest.advanceTimersByTime(300000);
+    expect(engine.state.sleep).toBeNull();
+    expect(instances[0].pause).not.toHaveBeenCalled();
+    expect(instances[0].play).not.toHaveBeenCalled();
+  } finally { engine.close(); jest.useRealTimers(); }
+});
+
+test('Expo Go end timer isolates the decoder, keeps logical shuffle/repeat and cancels on manual skip', async () => {
+  const { engine, instances } = setup();
+  try {
+    engine.select(ids, 'b', true, 'playlist');
+    engine.repeat();
+    engine.sleep.set('song');
+    expect(instances.at(-1).sources).toHaveLength(1);
+    expect(instances.at(-1).loop).toBe('none');
+    await engine.seek(65);
+    expect(engine.state.sleep.track).toBe('b');
+    engine.skip(1);
+    expect(engine.state.sleep).toBeNull();
+    expect(engine.state.current).toBe('a');
+    expect(instances.at(-1).sources).toHaveLength(2);
+    engine.sleep.set('song');
+    const list = instances.at(-1);
+    list.event({ ...list.currentStatus, currentTime: 100, didJustFinish: true });
+    expect(engine.state).toMatchObject({ sleep: null, ended: true, playing: false, current: 'a',
+      order: ['b', 'a'], shuffled: true, repeat: 'single' });
+    engine.toggle();
+    expect(instances.at(-1).sources).toHaveLength(2);
+    expect(instances.at(-1).loop).toBe('single');
+  } finally { engine.close(); }
+});
+
+test('native timer events are bound to the active generation and teardown releases subscriptions', () => {
+  const { engine, instances } = setup();
+  let callback;
+  const remove = jest.fn();
+  const bridge = { addListener: jest.fn((_, cb) => { callback = cb; return { remove }; }), arm: jest.fn(), cancel: jest.fn() };
+  engine.sleep.bridge = bridge;
+  try {
+    engine.select(ids, 'a', false, 'playlist');
+    engine.sleep.set(5);
+    const stale = callback;
+    const old = engine.sleep.token;
+    engine.sleep.set('song');
+    stale({ token: old });
+    expect(engine.state.sleep.track).toBe('a');
+    expect(instances[0].loop).toBe('none');
+    callback({ token: engine.sleep.token });
+    expect(instances[0].loop).toBe('all');
+    expect(engine.state).toMatchObject({ ended: true, playing: false, sleep: null });
+    expect(remove).toHaveBeenCalledTimes(2);
+  } finally { engine.close(); }
+});

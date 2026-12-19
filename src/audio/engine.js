@@ -1,6 +1,7 @@
 import { isRunningInExpoGo } from 'expo';
 import { createAudioPlaylist, setAudioModeAsync } from 'expo-audio';
 import { Platform } from 'react-native';
+import { SleepTimer } from './sleep';
 import { Listening } from './listening';
 import { available } from '../library/files';
 import { changeQueue, clamp, repeats, restoreQueue, shuffleOrder, skipIndex } from './queue';
@@ -9,6 +10,7 @@ import { changeQueue, clamp, repeats, restoreQueue, shuffleOrder, skipIndex } fr
 // from the high-frequency clock so a playing song never redraws a browsing menu.
 export class Playback {
   listening = new Listening();
+  sleep = new SleepTimer(this);
   listeners = new Set();
   clocks = new Set();
   clock = { position: 0, duration: 0 };
@@ -125,6 +127,7 @@ export class Playback {
 
   close() {
     this.save();
+    this.sleep.clear(false);
     this.closed = true;
     this.detach();
     this.listeners.clear();
@@ -132,7 +135,9 @@ export class Playback {
   }
 
   fail(message) {
+    if (this.sleep.value?.track) this.sleep.clear(false);
     this.detach();
+    this.sleep.bind();
     this.update({ playing: false, loading: false, error: message });
     this.save();
   }
@@ -177,6 +182,7 @@ export class Playback {
     if (this.closed) return;
     this.foreground = active;
     if (active) {
+      this.sleep.check();
       this.refreshStatus();
       this.monitorRemoteChanges();
     } else {
@@ -188,9 +194,11 @@ export class Playback {
 
   load(queue, play, position = 0) {
     if (this.closed) return;
+    if (!queue.current || (this.sleep.value?.track && this.sleep.value.track !== queue.current)) this.sleep.clear(false);
+    this.sleep.unbind();
     const hadControls = !!this.mediaKey;
     this.detach();
-    this.update({ ...queue, playing: false, loading: !!queue.current, ended: false, error: null });
+    this.update({ ...queue, sleep: this.sleep.value, playing: false, loading: !!queue.current, ended: false, error: null });
     this.setClock(position, 0);
     this.save();
     if (!queue.current) return;
@@ -200,10 +208,10 @@ export class Playback {
         this.fail('File missing. Rescan the library, import again or skip.');
         return;
       }
-      this.nativeOrder = queue.order.filter(id => !byId.get(id).unavailable);
+      this.nativeOrder = this.sleep.isolated ? [queue.current] : queue.order.filter(id => !byId.get(id).unavailable);
       const list = createAudioPlaylist({
         sources: this.nativeOrder.map(id => ({ uri: byId.get(id).uri })),
-        updateInterval: 300, loop: queue.repeat,
+        updateInterval: 300, loop: this.sleep.value?.track ? 'none' : queue.repeat,
       });
       this.native = list;
       if (list.trackCount !== this.nativeOrder.length) throw new Error('Native queue mismatch');
@@ -214,6 +222,8 @@ export class Playback {
       this.listener = list.addListener('playlistStatusUpdate', status => {
         if (this.native === list) this.status(status);
       });
+      this.sleep.bind();
+      if (this.native !== list) return;
       if (hadControls && !play) this.lockScreen();
       this.watchLoad();
       this.status(list.currentStatus);
@@ -269,6 +279,7 @@ export class Playback {
     else this.listening.sample(current, position, playing && !didJustFinish);
 
     if (changed) {
+      if (this.sleep.value?.track) this.sleep.clear();
       this.update({ current, ended: false });
       this.setClock(0, 0);
       if (this.mediaKey) {
@@ -276,6 +287,10 @@ export class Playback {
         this.lockScreen();
       }
       this.watchLoad();
+    }
+    if (didJustFinish && this.sleep.value?.track === current && !this.pending) {
+      this.sleep.expire(true);
+      return;
     }
     if (didJustFinish && this.state.repeat === 'none' && currentIndex === this.nativeOrder.length - 1) {
       clearTimeout(this.timeout);
@@ -326,6 +341,25 @@ export class Playback {
     if (changed || transitioned || pausedSeek || (playing && Date.now() - this.lastSaved >= 2000)) this.save();
   }
 
+  pauseForSleep(nativePaused, end) {
+    if (this.pending) this.pending.play = false;
+    if (this.seeking) this.seeking.resume = false;
+    const active = this.starting || this.native?.playing || this.state.playing;
+    this.starting = false;
+    clearTimeout(this.startTimeout);
+    if (!this.native) return;
+    if (!nativePaused && active) this.native.pause();
+    if (end) {
+      clearTimeout(this.timeout);
+      this.update({ playing: false, ended: true, loading: false });
+      this.setClock(this.clock.duration, this.clock.duration);
+    } else {
+      this.refreshStatus();
+      if (!nativePaused && active) this.update({ playing: false });
+    }
+    this.save();
+  }
+
   play() {
     try {
       this.mediaFailed = false;
@@ -364,7 +398,8 @@ export class Playback {
   async seek(seconds, resume = false) {
     const list = this.native;
     if (!list || !this.clock.duration || !Number.isFinite(seconds)) return;
-    const target = clamp(seconds, this.clock.duration);
+    // An explicit jump to the end is still a seek, not a completion event.
+    const target = clamp(seconds, this.sleep.value?.track ? Math.max(0, this.clock.duration - 0.1) : this.clock.duration);
     if (this.state.ended) return this.load(this.state, resume, target);
     this.listening.last = null;
     this.setClock(target, this.clock.duration);
@@ -436,7 +471,7 @@ export class Playback {
     const list = this.native;
     // Reuse the native queue for ordinary skips. Replace a playlist with an
     // outstanding asynchronous seek so it cannot affect the next track.
-    if (!list || this.seeking || this.pending || this.state.ended || current === this.state.current) {
+    if (!list || this.sleep.value?.track || this.seeking || this.pending || this.state.ended || current === this.state.current) {
       return this.load({ ...this.state, current }, play);
     }
     try {
@@ -482,7 +517,7 @@ export class Playback {
 
   repeat() {
     const next = repeats[(repeats.indexOf(this.state.repeat) + 1) % repeats.length];
-    if (this.native) this.native.loop = next;
+    if (this.native && !this.sleep.value?.track) this.native.loop = next;
     this.update({ repeat: next, repeatAutomatic: false });
     this.save();
   }

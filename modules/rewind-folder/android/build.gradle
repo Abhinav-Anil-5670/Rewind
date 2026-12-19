@@ -13,3 +13,8 @@ android {
     versionName "1.0.0"
   }
 }
+
+dependencies {
+  // Match the player already linked by Expo Audio SDK 58.
+  implementation 'androidx.media3:media3-exoplayer:1.9.1'
+}

@@ -147,6 +147,8 @@ test.each(['Silver', 'Midnight', 'Retro'])('Now Playing short press and hold rem
   await fireEvent.press(screen.getByRole('radio', { name: theme }));
   await key('Menu', 'longpress');
   await tap('Now Playing');
+  expect(screen.getByText('Hold center for more options')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: 'Show Lyrics' })).toBeOnTheScreen();
   await rotate(2);
   expect(engine.volume).toHaveBeenCalledWith(0.6);
   await key('Switch to seek');
@@ -170,7 +172,7 @@ test.each(['Silver', 'Midnight', 'Retro'])('Now Playing short press and hold rem
   await rotate(1);
   for (const mode of ['All', 'One', 'Off']) {
     await key('Select highlighted item');
-    expect(screen.getByText(mode)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Repeat', value: { text: mode } })).toBeOnTheScreen();
   }
   await key('Menu');
   expect(screen.getByText('Shuffle On')).toBeOnTheScreen();
@@ -237,4 +239,41 @@ test('wheel-only cold launch supports a playlist name, save and cancellation ins
   await key('Menu');
   expect(screen.getByText('Playlists')).toBeOnTheScreen();
   expect(change).toHaveBeenCalledTimes(1);
+});
+
+test('wheel-only mode removes the lyric button but retains the menu route', async () => {
+  const { engine } = setup({ touchscreen: false });
+  const clock = { position: 25, duration: 90 };
+  Object.assign(engine, { subscribeClock: () => () => {}, getClock: () => clock });
+  await render(<App />);
+  await rotate(3);
+  await select();
+  expect(screen.queryByText('Show Lyrics')).toBeNull();
+  expect(screen.getByText('Hold center for more options')).toBeOnTheScreen();
+  await key('Switch to seek', 'longpress');
+  expect(screen.getByText('Show Lyrics')).toBeOnTheScreen();
+});
+
+test('wheel-only timer menu confirms one duration, shows the selection and cancels with Off', async () => {
+  const { engine, publish } = setup({ touchscreen: false });
+  const clock = { position: 25, duration: 90 };
+  const set = jest.fn(minutes => publish({ sleep: minutes ? { minutes, deadline: Date.now() + minutes * 60000 } : null }));
+  Object.assign(engine, { subscribeClock: () => () => {}, getClock: () => clock, sleep: { set } });
+  await render(<App />);
+  await rotate(3);
+  await select();
+  await key('Switch to seek', 'longpress');
+  await rotate(3);
+  await select();
+  await rotate(4);
+  await select();
+  expect(set).toHaveBeenCalledWith(30);
+  expect(screen.getByText('Playback Options')).toBeOnTheScreen();
+  await select();
+  expect(screen.getByRole('radio', { name: '30 minutes', checked: true })).toBeOnTheScreen();
+  await key('Menu');
+  expect(set).toHaveBeenCalledTimes(1);
+  await select();
+  await select();
+  expect(set).toHaveBeenLastCalledWith(0);
 });

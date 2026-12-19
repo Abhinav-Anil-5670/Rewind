@@ -97,3 +97,18 @@ test('offset inversion and bounds respect combined timestamps, blanks and track 
   expect(cuePosition(cues[1], 0, 10)).toBeNull();
   expect(cuePosition(null, 0, 10)).toBeNull();
 });
+
+test.each([0, 100, -100, 250, -500])('centered timing label and instructions at %i ms', async advance => {
+  loadLyrics.mockResolvedValueOnce({ ...ready, advance });
+  const { props, wheel } = setup();
+  await render(<Lyrics {...props} />);
+  const title = 'Timings ' + (advance > 0 ? '+' : '') + advance + 'ms';
+  expect(screen.getByText('Hold center to browse')).toBeOnTheScreen();
+  await press(title);
+  expect(screen.getByText('Turn to adjust · Center to finish')).toBeOnTheScreen();
+  await wheel('select');
+  await wheel('browse');
+  expect(screen.getByText('Center to seek · MENU to cancel')).toBeOnTheScreen();
+  await wheel('cancel');
+  expect(screen.getByText(title)).toBeOnTheScreen();
+});
