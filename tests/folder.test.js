@@ -151,3 +151,39 @@ test('large unchanged library skips hashing, preserves selections and reconciles
   expect(menuRows({ page: 'Search', query: 'Track 00001' }, {}, catalog, {})[0].id).toBe('9999');
   expect(menuRows({ page: 'Add Songs', id: 1 }, {}, catalog, {}, [{ id: 1, ids: ['9999'] }])[0].checked).toBe(true);
 });
+
+test('one parent discovers loose files, nested albums and multi-disc folders without regrouping by path', async () => {
+  const rock = 'music/Rock/Artist A/Album A';
+  const pop = 'music/Pop/Artist B';
+  const score = 'music/Soundtracks/Album B';
+  const tree = {
+    music: [dir('music/Soundtracks'), dir('music/Pop'), entry('music/Root Song.mp3', 'Root Song'),
+      dir('music/Rock'), dir('empty'), entry('music/readme.txt', 'text')],
+    empty: [],
+    'music/Rock': [dir('music/Rock/Artist A')],
+    'music/Rock/Artist A': [dir(rock)],
+    [rock]: [entry(rock + '/Song B.mp3', 'Song B'), entry(rock + '/Song A.flac', 'Song A')],
+    'music/Pop': [dir(pop)],
+    [pop]: [entry(pop + '/Song C.m4a', 'Song C')],
+    'music/Soundtracks': [dir(score)],
+    [score]: [dir(score + '/Disc 1'), dir(score + '/Disc 2')],
+    [score + '/Disc 1']: [entry(score + '/Disc 1/Song D.flac', 'Song D')],
+    [score + '/Disc 2']: [entry(score + '/Disc 2/Song E.flac', 'Song E')],
+  };
+  const original = JSON.stringify(tree);
+  expect(await scan(tree)).toMatchObject({ checked: 6, added: 6, failed: 0 });
+  const sources = await db.sources();
+  expect(await scan(tree)).toMatchObject({ checked: 6, unchanged: 6, added: 0 });
+  expect(await db.sources()).toEqual(sources);
+  expect(JSON.stringify(tree)).toBe(original);
+  const catalog = buildCatalog(await db.tracks());
+  expect(catalog.songs.map(t => t.title)).toEqual(['Root Song', 'Song A', 'Song B', 'Song C', 'Song D', 'Song E']);
+  // The synthetic ingest supplies identical album tags across different folders.
+  expect(catalog.albums).toHaveLength(1);
+  expect(catalog.albums[0].tracks).toHaveLength(6);
+  tree['music/Pop'].push(entry('music/Pop/Song F.mp3', 'Song F'));
+  expect(await scan(tree)).toMatchObject({ unchanged: 6, added: 1 });
+  expect(await db.sources()).toEqual(expect.arrayContaining(sources));
+  expect(await scan({ ...tree, [score]: null })).toMatchObject({ failed: 1 });
+  expect(buildCatalog(await db.tracks()).songs).toHaveLength(7);
+});
