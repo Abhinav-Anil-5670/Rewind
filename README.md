@@ -24,7 +24,7 @@ For previews, download both assets into one directory and run `sha256sum -c Rewi
 
 ## Previewing 1.2.0
 
-The 1.2.0 source adds a [Sleep Timer](#sleep-timer), [Recently Played and Most Played](#listening-history) and more compact playback controls. The first signed preview and physical-device checks are pending.
+The 1.2.0 source adds a [Sleep Timer](#sleep-timer), [Recently Played and Most Played](#listening-history) and more compact playback controls. The first signed Android preview was tested on a phone. The updated lyrics and history controls still need a standalone retest.
 
 On Now Playing, the recessed **Show Lyrics** button sits above a reminder to hold center for more options. Wheel-only mode hides the button and keeps the progress bar in place. Hold center and select **Show Lyrics** in either mode.
 
@@ -38,7 +38,7 @@ Wheel-only mode ignores taps and drags on the player display. For Search, select
 
 ## Listening with Rewind
 
-- **Build a library.** Choose a music folder on first launch or import individual files. Rewind checks subfolders, recognizes byte-identical copies and makes new discoveries available to search, playlists and Favorites.
+- **Build a library.** Choose a music folder on first launch or import individual files. Rewind scans the selected folder and its nested folders recursively, recognizes byte-identical copies and makes new discoveries available to search, playlists and Favorites.
 - **Browse by feel.** Turn the wheel or tap rows. Triangles mark playable songs and chevrons open categories. Swipe through a long list while music plays, then resume wheel selection within the visible rows. All Songs is alphabetical. Albums use embedded credits and disc and track numbers. Swipe through the same collection in Cover Flow. Choose Silver, Midnight or Retro.
 - **Play a queue.** Reopen the current song without restarting it. New playlists default to looping, and explicit repeat choices persist. Shuffle preserves the current song. Rewind restores the queue and position paused after a restart.
 - **Follow the lyrics.** Open Show Lyrics from Now Playing. Timed lines follow the native playhead through pauses and seeks. Adjust synchronization for individual songs. Embedded and cached lyrics work offline.
@@ -59,9 +59,9 @@ Shuffle keeps the current song playing. Repeat cycles through Off, All and One. 
 
 Open **Show Lyrics** from Now Playing or Playback Options. The highlighted line follows playback. The centered timing control reads **Timings 0ms** before adjustment. The hint below it changes as you browse or adjust timing.
 
-- **With the wheel**, hold center and turn to browse without moving playback. Press center to seek to the selected line. Press MENU to resume following playback without seeking.
+- **With the wheel**, hold center and turn to browse without moving playback. Press center or tap **Seek Lyrics** to jump to the selected line. Press MENU to resume following playback without seeking.
 - **With touch**, drag the list to pause automatic scrolling. Once scrolling stops, tap a timed line to jump there or **Live** to resume following playback.
-- **To correct timing**, press center in live view, turn in 100 ms steps and press center or MENU to finish. Line jumps account for this adjustment and preserve the playing or paused state.
+- **To correct timing**, press center in live view, turn in 100 ms steps and press center or MENU to finish. Both direction labels start neutral. **Earlier** lights up for a positive offset such as **Timings +100ms**. **Later** lights up for a negative offset such as **Timings -100ms**. Line jumps account for this adjustment and preserve the playing or paused state.
 
 ### Sleep Timer
 
@@ -77,16 +77,18 @@ Expo Go uses a JavaScript timer in the foreground. For a song-end timer it tempo
 
 ### Listening history
 
-- **Music → Recently Played** shows up to 100 distinct available songs, newest qualified play first.
+- **Music → Recently Played** lists up to 100 distinct available songs. A song moves to the top as soon as playback starts, even if you skip it seconds later. Opening a paused track or resuming the same session leaves the order unchanged.
 - **Music → Most Played** shows counts for up to 100 available songs, highest first. Ties use the most recent qualified play, then the track ID.
 
 Turn and press center or tap to play from a snapshot of the list. Later ranking changes leave that queue intact. Selecting the current song preserves playback. Hold center on a song for Track Options.
 
-A session counts once after **30 seconds of listening or half the song**, whichever comes first. Unknown durations use 30 seconds. Rewind compares forward playhead movement with elapsed time. Seeking, pauses and buffering do not earn listening credit. A natural repeat can qualify again. Sparse player updates, short loops and time spent suspended can cause undercounting.
+**Most Played** adds one play per session as soon as you have listened to **50% of the song**. A four-minute song needs two minutes of listening. Seeking past halfway, pausing and buffering earn no credit. Rewind waits for a valid duration before counting. A genuine replay or natural repeat can qualify again. Songs with no counted plays stay out of this list.
+
+Rewind compares playhead movement with elapsed time to handle irregular player updates. Sparse callbacks, short loops and suspension may still cause undercounting.
 
 Under **Settings → Listening History**, choose **Clear Recently Played** to keep counts, **Reset Play Counts** to keep recents, or **Clear All Listening History** to clear both. The wheel starts on **Cancel**. Select **Confirm** to proceed. These actions preserve music, playlists, favorites, artwork, metadata, lyrics and elapsed time in Listening Stats.
 
-History stays on this device. On upgrade, SQLite schema 8 adds a history table and indexes in a transaction. Existing listening time stays intact and rankings start empty. Install over the existing app to retain its library.
+History stays on this device. Upgrading from v1.1.0 adds the SQLite schema 8 history table and preserves listening time. Earlier v1.2.0 previews already use schema 8. Their recent entries and play counts carry forward without recalculation. Install over the existing app to retain its library.
 
 ## Build from source
 
@@ -222,6 +224,6 @@ A separate live integration check ran the application service on Node with SQLit
 
 ### Native verification for 1.2.0
 
-The Android JavaScript export, Android prebuild, Android and Apple autolinking, and Swift syntax checks passed. A focused Expo Go emulator check covered the empty history screens. Full native compilation, signed APK testing and physical-device verification remain pending. iOS compatibility is unverified.
+Expo Go on an Android emulator showed a short play in Recently Played, then one count in Most Played after halfway. The corrected standalone APK still needs physical testing, especially history accuracy during background and locked-screen playback, native notification controls, Bluetooth and interruptions. iOS compatibility remains unverified.
 
 Before promoting a preview, test a clean Android install and an in-place upgrade from v1.1.0. Check the existing library, artwork, lyrics, playlists, preferences and listening totals. Verify playback and timer expiry with the screen locked, repeat enabled, headset commands and notification controls. Try replacing and cancelling timers, relaunching, and clearing each ranking independently. Check wheel-only recovery, click volume and compact layouts with larger text across all three themes.
