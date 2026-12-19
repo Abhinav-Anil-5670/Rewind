@@ -4,7 +4,7 @@ import { getNetworkStateAsync } from 'expo-network';
 import { readEmbedded } from '../library/files';
 import { loadLyrics } from '../lyrics/service';
 import { adjustmentSteps } from '../audio/clicks';
-import PlaybackFooter, { FooterButton } from '../components/PlaybackFooter';
+import PlaybackFooter, { FooterButton, TimingDirection } from '../components/PlaybackFooter';
 import LyricLines from './LyricLines';
 import { activeLine, cuePosition } from '../lyrics/timing';
 import { Timeline } from './NowPlaying';
@@ -112,13 +112,13 @@ function LyricsPanel({ duration, track, engine, db, finish, reduced, actionRef }
       <PlaybackFooter finish={finish} hint={saveFailed ? 'Timing could not be saved' :
         browsing ? 'Center to seek · MENU to cancel' : tuning ? 'Turn to adjust · Center to finish' :
           mode === 'manual' ? 'Tap a line or return to Live' : 'Hold center to browse'}>
-        {(browsing || mode === 'manual') && <FooterButton finish={finish} label="Live" onPress={follow} plain />}
-        {tuning && <FooterButton finish={finish} label="Later" onPress={() => adjust(-100)} plain />}
-        {browsing ? <FooterButton finish={finish} label="Seek here" onPress={action} /> :
-          <FooterButton finish={finish} label={'Timings ' + (advance > 0 ? '+' : '') + advance + 'ms'}
+        {mode === 'manual' && <FooterButton finish={finish} label="Live" onPress={follow} plain />}
+        {tuning && <TimingDirection label="Later" direction={-advance} {...{ finish, reduced }} onPress={() => adjust(-100)} />}
+        {browsing ? <FooterButton finish={finish} label="Seek Lyrics" onPress={action} /> :
+          <FooterButton finish={finish} timing={tuning} label={'Timings ' + (advance > 0 ? '+' : '') + advance + 'ms'}
             accessibilityLabel={tuning ? 'Finish timing' : 'Adjust lyrics timing'}
             accessibilityHint={advance + ' milliseconds'} onPress={() => setMode(tuning ? 'follow' : 'timing')} />}
-        {tuning && <FooterButton finish={finish} label="Earlier" onPress={() => adjust(100)} plain />}
+        {tuning && <TimingDirection label="Earlier" direction={advance} {...{ finish, reduced }} onPress={() => adjust(100)} />}
       </PlaybackFooter>
     </> : <ScrollView showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
       contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center' }}>

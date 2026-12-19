@@ -9,12 +9,15 @@ export default function LyricLines({ engine, cues, advance, cursor, manual, onDr
   const ignoreTap = useRef(false);
   const pending = useRef(null);
   const [height, setHeight] = useState(0);
+  const [paddedHeight, setPaddedHeight] = useState(0);
   const target = manual ? null : cursor ?? Math.max(index, 0);
 
   // A distant seek can land outside the measured window. Estimate once per
   // attempt, then center the measured multi-line row. Cancel on drag or change.
   useEffect(() => {
-    if (target === null || !height) return;
+    // Initial row measurements precede the half-viewport padding. Scrolling
+    // against those offsets can leave the paused cue behind the footer.
+    if (target === null || !height || paddedHeight !== height) return;
     let retries = 0, timer;
     const center = () => {
       if (pending.current === retry) list.current?.scrollToIndex({
@@ -32,11 +35,12 @@ export default function LyricLines({ engine, cues, advance, cursor, manual, onDr
       pending.current = null;
       clearTimeout(timer);
     };
-  }, [target, height, reduced, cues]);
+  }, [target, height, paddedHeight, reduced, cues]);
 
   return <FlatList testID="lyric-lines" ref={list} style={{ flex: 1 }}
     showsVerticalScrollIndicator={false} showsHorizontalScrollIndicator={false}
     onLayout={e => setHeight(e.nativeEvent.layout.height)}
+    onContentSizeChange={() => setPaddedHeight(height)}
     onScrollToIndexFailed={info => pending.current?.(info)}
     onTouchStart={() => { ignoreTap.current = motion.current; }}
     onScrollBeginDrag={() => {

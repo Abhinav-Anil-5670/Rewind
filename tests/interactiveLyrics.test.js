@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { createRef } from 'react';
+import { FlatList } from 'react-native';
 import { loadLyrics } from '../src/lyrics/service';
 import { activeLine, cuePosition, parseLrc } from '../src/lyrics/timing';
 import { finishes } from '../src/theme/finishes';
@@ -50,7 +51,7 @@ test('wheel browsing skips blanks, cancels and confirms without autoplay, preser
   await wheel('select');
   expect(engine.seek).toHaveBeenCalledWith(4.8);
   expect(engine.play).not.toHaveBeenCalled();
-  expect(screen.queryByText('Seek here')).toBeNull();
+  expect(screen.queryByText('Seek Lyrics')).toBeNull();
 });
 
 test('touch seeks in both directions but drag, momentum and a changed track cannot seek', async () => {
@@ -111,4 +112,61 @@ test.each([0, 100, -100, 250, -500])('centered timing label and instructions at 
   expect(screen.getByText('Center to seek · MENU to cancel')).toBeOnTheScreen();
   await wheel('cancel');
   expect(screen.getByText(title)).toBeOnTheScreen();
+});
+
+test.each(Object.keys(finishes))('timing direction follows the saved sign and returns to neutral in %s', async theme => {
+  loadLyrics.mockResolvedValueOnce({ ...ready, advance: -300 });
+  const { props, wheel } = setup();
+  const finish = finishes[theme];
+  await render(<Lyrics {...props} finish={finish} />);
+  await wheel('select');
+  function check(ms) {
+    expect(screen.getByText('Timings ' + (ms > 0 ? '+' : '') + ms + 'ms')).toBeOnTheScreen();
+    for (const [name, sign] of [['Later', -ms], ['Earlier', ms]]) {
+      expect(screen.getByRole('button', { name, selected: sign > 0 })).toBeOnTheScreen();
+      expect(screen.getByText(name)).toHaveStyle({ color: sign > 0 ? finish.timingInk : sign < 0 ? finish.muted : finish.ink });
+    }
+  }
+  check(-300);
+  await wheel('turn', 2);
+  check(-100);
+  await press('Earlier');
+  check(0);
+  await wheel('turn', 5);
+  check(500);
+  await press('Later');
+  check(400);
+  await wheel('turn', -4);
+  check(0);
+});
+
+test('only manual scrolling offers Live, the browse button seeks with the saved offset', async () => {
+  loadLyrics.mockResolvedValueOnce({ ...ready, advance: -100 });
+  const { props, wheel, engine } = setup();
+  await render(<Lyrics {...props} />);
+  await wheel('browse');
+  expect(screen.queryByText('Live')).toBeNull();
+  await wheel('turn', 1);
+  await press('Seek Lyrics');
+  expect(engine.seek).toHaveBeenCalledWith(5.1);
+  expect(engine.play).not.toHaveBeenCalled();
+  expect(screen.getByText('Hold center to browse')).toBeOnTheScreen();
+  await fireEvent(screen.getByTestId('lyric-lines'), 'scrollBeginDrag', { nativeEvent: {} });
+  await press('Live');
+  expect(engine.seek).toHaveBeenCalledTimes(1);
+});
+
+test('a paused lyric reopens centered after the padded viewport has been measured', async () => {
+  const scroll = jest.spyOn(FlatList.prototype, 'scrollToIndex').mockImplementation(() => {});
+  try {
+    loadLyrics.mockResolvedValueOnce(ready);
+    const { props, engine } = setup();
+    engine.getClock().position = 9;
+    await render(<Lyrics {...props} />);
+    const list = screen.getByTestId('lyric-lines');
+    await fireEvent(list, 'layout', { nativeEvent: { layout: { height: 160, width: 260 } } });
+    expect(scroll).not.toHaveBeenCalled();
+    await fireEvent(list, 'contentSizeChange', 260, 360);
+    expect(scroll).toHaveBeenCalledWith({ index: 3, viewPosition: 0.5, animated: false });
+  } finally { scroll.mockRestore(); }
 });
