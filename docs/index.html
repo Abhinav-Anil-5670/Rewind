@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rewind — Offline music player for Android</title>
+  <meta name="description" content="Play your own music on Android with a classic click wheel, Cover Flow and synchronized lyrics. Free, open source and ad-free.">
+  <meta name="theme-color" content="#F5E9D2">
+  <link rel="canonical" href="https://abhinav-anil-5670.github.io/Rewind/">
+  <link rel="icon" type="image/svg+xml" href="assets/branding/favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Rewind — Your music. Your library. The classic click wheel.">
+  <meta property="og:description" content="Rediscover your music collection with a free, offline-first player for Android.">
+  <meta property="og:url" content="https://abhinav-anil-5670.github.io/Rewind/">
+  <meta property="og:image" content="https://abhinav-anil-5670.github.io/Rewind/assets/branding/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="Rewind in Midnight, Silver and Retro beside the cream Rewind monogram">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Rewind — Offline music player for Android">
+  <meta name="twitter:description" content="Your music. Your library. The classic click wheel.">
+  <meta name="twitter:image" content="https://abhinav-anil-5670.github.io/Rewind/assets/branding/social-preview.png">
+  <link rel="stylesheet" href="styles/main.css">
+  <script defer src="scripts/main.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "Rewind",
+    "url": "https://abhinav-anil-5670.github.io/Rewind/",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Android",
+    "author": {"@type":"Person","name":"Abhinav Anil"},
+    "license": "https://github.com/Abhinav-Anil-5670/Rewind/blob/main/LICENSE",
+    "downloadUrl": "https://github.com/Abhinav-Anil-5670/Rewind/releases/latest/download/Rewind.apk",
+    "offers": {"@type":"Offer","price":"0","priceCurrency":"USD"}
+  }
+  </script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-8-8 8 8-8 8"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="wrap header" id="top">
+    <a class="wordmark" href="#top"><img src="assets/branding/logo-light.svg" alt="" width="50" height="50">Rewind</a>
+    <nav id="links" aria-label="Main">
+      <a href="#features">Features</a>
+      <a href="#demo">Try it</a>
+      <a href="#themes">Themes</a>
+      <a href="#roadmap">Roadmap</a>
+      <a href="https://github.com/Abhinav-Anil-5670/Rewind">GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </nav>
+    <a class="button small" href="#install">Download <svg aria-hidden="true"><use href="#download"/></svg></a>
+    <button id="toggle" aria-expanded="false" aria-controls="links" aria-label="Menu" hidden><span></span><span></span></button>
+  </header>
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="title">
+      <div class="pitch">
+        <p class="eyebrow"><span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span> Music player for Android</p>
+        <h1 id="title">Your music.<br>Your library.<br>The classic<br>click wheel<span>.</span></h1>
+        <p class="lead">An offline-first Android player for the music you own. Pick a folder, turn the wheel and press play.</p>
+        <div class="actions">
+          <a class="button" href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest/download/Rewind.apk"><svg aria-hidden="true"><use href="#download"/></svg>Download for Android</a>
+          <a class="text-link" href="https://github.com/Abhinav-Anil-5670/Rewind">Explore on GitHub <svg aria-hidden="true"><use href="#external"/></svg></a>
+        </div>
+        <p class="note">Free &amp; open source <span>·</span> Android APK <span id="version"></span></p>
+      </div>
+      <div class="showcase">
+        <div class="stage">
+          <div class="record" aria-hidden="true"><div class="label"><b>REWIND</b><small>SIDE A</small></div></div>
+          <div class="device"><img id="hero-image" width="800" height="1600" fetchpriority="high" src="screenshots/now-playing.webp" alt="Rewind’s silver click wheel below Golden Relay on Now Playing"></div>
+        </div>
+        <div class="slider" hidden>
+          <button aria-label="Previous screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+          <span aria-live="polite"><b>01</b> Now Playing</span>
+          <button aria-label="Next screenshot"><svg aria-hidden="true"><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="dark" id="demo" aria-labelledby="demo-title">
+      <div class="wrap split section">
+        <div class="instructions">
+          <p class="eyebrow"><i class="light"></i>Interactive browser demo</p>
+          <h2 id="demo-title">Take it for<br>a spin.</h2>
+          <p>Drag around the wheel to scroll. Press the center to select, or tap a row. MENU takes you back.</p>
+          <div class="commands">
+            <p><kbd>↑</kbd> <kbd>↓</kbd> Browse</p><p><kbd>Enter</kbd> Select</p>
+            <p><kbd>Esc</kbd> Back</p><p><kbd>Space</kbd> Play / pause</p>
+          </div>
+          <p class="fine">A silent simulation with fictional songs. Your files stay out of the browser. Download the Android app to play your own library.</p>
+          <button id="reset" hidden>↺ &nbsp; Reset demo</button>
+        </div>
+        <noscript><a href="demo/rewind-demo.gif">Watch the Android walkthrough instead</a></noscript>
+        <!-- player -->
+      </div>
+    </section>
+
+    <section id="features" class="wrap section" aria-labelledby="features-title">
+      <p class="eyebrow">01 / Features</p>
+      <h2 id="features-title">From folder to first play.</h2>
+      <div class="split">
+        <div class="topics">
+          <details open name="feature" data-image="main-menu">
+            <summary>The click wheel</summary>
+            <p>Scroll through a long list with a turn of your thumb. Adjust the clicks and haptics, tap the display, or switch to wheel-only controls.</p>
+          </details>
+          <details name="feature" data-image="albums">
+            <summary>Your local library</summary>
+            <p>Choose a music folder. Rewind checks subfolders, reads tags and artwork, and finds new files on a rescan. Search by song, browse albums or make playlists and Favorites.</p>
+          </details>
+          <details name="feature" data-image="cover-flow">
+            <summary>Cover Flow</summary>
+            <p>Remember the sleeve better than the title? Turn the wheel or swipe through your covers and open an album in track order.</p>
+          </details>
+          <details name="feature" data-image="synchronized-lyrics">
+            <summary>Synchronized lyrics</summary>
+            <p>Follow the words, adjust their timing or jump to a line. Cached and embedded timed lyrics work offline. New online matches require internet access.</p>
+          </details>
+          <details name="feature" data-image="most-played">
+            <summary>History &amp; Sleep Timer</summary>
+            <p>Recently Played remembers each start. Most Played counts a song once you’ve listened to half of it. Fall asleep to a timer or stop at the end of the current track.</p>
+          </details>
+          <details name="feature" data-image="playback-options">
+            <summary>Background playback</summary>
+            <p>Set shuffle and repeat, then put your phone away. Control playback from supported headsets, the Android notification or the lock screen.</p>
+          </details>
+        </div>
+        <div class="feature-photo"><img loading="lazy" width="800" height="1600" src="screenshots/main-menu.webp" alt="Rewind main menu"></div>
+      </div>
+    </section>
+
+    <section id="themes" class="dark" aria-labelledby="themes-title">
+      <div class="wrap section">
+        <p class="eyebrow">02 / Themes</p>
+        <h2 id="themes-title">Three finishes. One wheel.</h2>
+        <p>Choose a finish under Settings → Appearance. Select one below to try it in the demo.</p>
+        <div class="finishes">
+          <a href="screenshots/theme-silver.webp" data-theme="Silver"><img loading="lazy" width="800" height="1600" src="screenshots/theme-silver.webp" alt="Echo Parade on the Silver player"><span>Silver <svg aria-hidden="true"><use href="#external"/></svg></span></a>
+          <a href="screenshots/theme-midnight.webp" data-theme="Midnight"><img loading="lazy" width="800" height="1600" src="screenshots/theme-midnight.webp" alt="Echo Parade on the Midnight player"><span>Midnight <svg aria-hidden="true"><use href="#external"/></svg></span></a>
+          <a href="screenshots/theme-retro.webp" data-theme="Retro"><img loading="lazy" width="800" height="1600" src="screenshots/theme-retro.webp" alt="Echo Parade on the Retro player"><span>Retro <svg aria-hidden="true"><use href="#external"/></svg></span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section split" id="install" aria-labelledby="install-title">
+      <div>
+        <p class="eyebrow">03 / Installation</p>
+        <h2 id="install-title">Get Rewind.</h2>
+        <a class="button" href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest/download/Rewind.apk"><svg aria-hidden="true"><use href="#download"/></svg>Download for Android</a>
+        <div class="resources"><a href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest/download/Rewind.apk.sha256">SHA-256 checksum</a><a href="https://github.com/Abhinav-Anil-5670/Rewind/releases">All releases</a></div>
+      </div>
+      <div>
+        <ol>
+          <li>Download the latest stable APK on your Android phone.</li>
+          <li>Open <strong>Rewind.apk</strong> from your downloads.</li>
+          <li>If prompted, allow installs from that browser or file manager.</li>
+          <li>Tap <strong>Install</strong>. You can turn the permission off again afterward.</li>
+          <li>Open Rewind, choose your music folder and pick a song.</li>
+        </ol>
+        <p class="fine">Updating? Install a compatible signed update over your current copy. Choose Update and keep the old app installed to preserve your library.</p>
+        <details>
+          <summary>Device notes</summary>
+          <p>Android is the primary tested platform. Wheel clicks depend on system sound settings. Background restrictions can delay timer expiry or affect play counts. Physical iOS support remains unverified.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="manifesto">
+      <div class="wrap section split">
+        <h2>Remember picking an album and just listening?</h2>
+        <div>
+          <p>That’s why we built Rewind. Open the collection you’ve put together over the years and let a record play. No ads, subscription or account required.</p>
+          <p>Your music, preferences and listening history stay on your device. For uncached online lyrics, the app sends the song title, artist, album and rounded duration to LRCLIB. A missing title can reveal a filename. Audio and artwork stay local.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="roadmap" aria-labelledby="roadmap-title">
+      <p class="eyebrow">04 / Roadmap</p>
+      <h2 id="roadmap-title">On the dial.</h2>
+      <div class="plans">
+        <div><h3>Released</h3><p>Wheel navigation, local libraries, timed lyrics, listening history, Sleep Timer and the refreshed Rewind identity.</p></div>
+        <div><h3>Planned</h3><p>The Nostalgia Update will focus on classic mini-games, Android home-screen widgets and more themes.</p></div>
+        <div><h3>Exploring</h3><p>Connected music libraries such as Jellyfin, offline caching and audio controls including an equalizer and ReplayGain.</p></div>
+      </div>
+      <a class="text-link" href="https://github.com/Abhinav-Anil-5670/Rewind/blob/main/ROADMAP.md">Full roadmap <svg aria-hidden="true"><use href="#external"/></svg></a>
+    </section>
+
+    <section class="wrap section community" id="community">
+      <div class="split">
+        <h2>Built in the open.</h2>
+        <div><p>Rewind is free software under the <a href="https://github.com/Abhinav-Anil-5670/Rewind/blob/main/LICENSE">MIT License</a>. Read the code, share a listening habit you’d like us to support or help fix a bug.</p>
+        <div class="resources"><a href="https://github.com/Abhinav-Anil-5670/Rewind">Source code</a><a href="https://github.com/Abhinav-Anil-5670/Rewind/issues/new/choose">Bugs &amp; ideas</a><a href="https://github.com/Abhinav-Anil-5670/Rewind/blob/main/CONTRIBUTING.md">Contribute</a></div></div>
+      </div>
+      <!-- statistics -->
+    </section>
+  </main>
+
+  <footer class="dark">
+    <div class="wrap">
+      <div class="foot-links">
+        <a class="wordmark" href="#top"><img loading="lazy" src="assets/branding/logo-dark.svg" alt="" width="50" height="50">Rewind</a>
+        <a href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest/download/Rewind.apk">Download</a><a href="https://github.com/Abhinav-Anil-5670/Rewind">GitHub</a><a href="https://github.com/Abhinav-Anil-5670/Rewind/releases">Releases</a><a href="https://github.com/Abhinav-Anil-5670/Rewind/blob/main/ROADMAP.md">Roadmap</a><a href="https://github.com/Abhinav-Anil-5670/Rewind/blob/main/CONTRIBUTING.md">Contributing</a><a href="https://github.com/Abhinav-Anil-5670/Rewind/blob/main/LICENSE">MIT License</a>
+      </div>
+      <p>Your music. Your library. The classic click wheel.</p>
+      <div class="fine">By Abhinav Anil. Rewind is an independent project and is not affiliated with or endorsed by Apple.</div>
+    </div>
+  </footer>
+</body>
+</html>
