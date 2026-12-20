@@ -89,3 +89,7 @@ PROGRESS.md
 *REPORT*.md
 prompts/
 reports/
+
+# Non-runtime branding and private reference artwork
+/assets/branding/
+/rewind-logo-reference.*
