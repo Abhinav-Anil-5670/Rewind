@@ -20,10 +20,12 @@
   <meta name="twitter:title" content="Rewind — Offline music player for Android">
   <meta name="twitter:description" content="Your music. Your library. The classic click wheel.">
   <meta name="twitter:image" content="https://abhinav-anil-5670.github.io/Rewind/assets/branding/social-preview.png">
+  <link rel="preload" href="screenshots/now-playing.webp" as="image" fetchpriority="high">
   <link rel="stylesheet" href="styles/main.css">
   <link rel="stylesheet" href="styles/demo.css">
   <script defer src="scripts/main.js"></script>
   <script defer src="scripts/demo.js"></script>
+  <script defer src="scripts/github.js"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -91,9 +93,9 @@
           <div id="guide" hidden>
             <p>Drag around the wheel to scroll. Press the center to select, or tap a row. MENU takes you back.</p>
             <div class="commands">
-            <p><kbd>↑</kbd> <kbd>↓</kbd> Browse</p><p><kbd>Enter</kbd> Select</p>
-            <p><kbd>Esc</kbd> Back</p><p><kbd>Space</kbd> Play / pause</p>
-          </div>
+              <p><kbd>↑</kbd> <kbd>↓</kbd> Browse</p><p><kbd>Enter</kbd> Select</p>
+              <p><kbd>Esc</kbd> Back</p><p><kbd>Space</kbd> Play / pause</p>
+            </div>
           </div>
           <p class="fine" id="simulation" hidden>A silent simulation with fictional songs. Your files stay out of the browser. Download the Android app to play your own library.</p>
           <button id="reset" hidden>↺ &nbsp; Reset demo</button>
@@ -144,10 +146,10 @@
           </details>
           <details name="feature" data-image="playback-options">
             <summary>Background playback</summary>
-            <p>Set shuffle and repeat, then put your phone away. Control playback from supported headsets, the Android notification or the lock screen.</p>
+            <p>Set shuffle and repeat, then switch apps. Control playback from the Android notification or the lock screen.</p>
           </details>
         </div>
-        <div class="feature-photo"><img loading="lazy" width="800" height="1600" src="screenshots/main-menu.webp" alt="Rewind main menu"></div>
+        <div class="feature-photo"><noscript class="preview"><img loading="lazy" width="800" height="1600" src="screenshots/main-menu.webp" alt="Rewind main menu"></noscript></div>
       </div>
     </section>
 
@@ -157,9 +159,9 @@
         <h2 id="themes-title">Three finishes. One wheel.</h2>
         <p>Choose a finish under Settings → Appearance. <span id="try-theme" hidden>Select one below to try it in the demo.</span></p>
         <div class="finishes">
-          <a href="screenshots/theme-silver.webp" data-theme="Silver"><img loading="lazy" width="800" height="1600" src="screenshots/theme-silver.webp" alt="Echo Parade on the Silver player"><span>Silver <svg aria-hidden="true"><use href="#external"/></svg></span></a>
-          <a href="screenshots/theme-midnight.webp" data-theme="Midnight"><img loading="lazy" width="800" height="1600" src="screenshots/theme-midnight.webp" alt="Echo Parade on the Midnight player"><span>Midnight <svg aria-hidden="true"><use href="#external"/></svg></span></a>
-          <a href="screenshots/theme-retro.webp" data-theme="Retro"><img loading="lazy" width="800" height="1600" src="screenshots/theme-retro.webp" alt="Echo Parade on the Retro player"><span>Retro <svg aria-hidden="true"><use href="#external"/></svg></span></a>
+          <a href="screenshots/theme-silver.webp" data-theme="Silver"><noscript class="preview"><img loading="lazy" width="800" height="1600" src="screenshots/theme-silver.webp" alt="Echo Parade on the Silver player"></noscript><span>Silver <svg aria-hidden="true"><use href="#external"/></svg></span></a>
+          <a href="screenshots/theme-midnight.webp" data-theme="Midnight"><noscript class="preview"><img loading="lazy" width="800" height="1600" src="screenshots/theme-midnight.webp" alt="Echo Parade on the Midnight player"></noscript><span>Midnight <svg aria-hidden="true"><use href="#external"/></svg></span></a>
+          <a href="screenshots/theme-retro.webp" data-theme="Retro"><noscript class="preview"><img loading="lazy" width="800" height="1600" src="screenshots/theme-retro.webp" alt="Echo Parade on the Retro player"></noscript><span>Retro <svg aria-hidden="true"><use href="#external"/></svg></span></a>
         </div>
       </div>
     </section>
@@ -182,7 +184,7 @@
         <p class="fine">Updating? Install a compatible signed update over your current copy. Choose Update and keep the old app installed to preserve your library.</p>
         <details>
           <summary>Device notes</summary>
-          <p>Android is the primary tested platform. Wheel clicks depend on system sound settings. Background restrictions can delay timer expiry or affect play counts. Physical iOS support remains unverified.</p>
+          <p>Android is the primary tested platform. Wheel clicks depend on system sound settings. Background restrictions can delay timer expiry or affect play counts. Android may block a downgrade from a newer preview. Physical iOS support remains unverified.</p>
         </details>
       </div>
     </section>
@@ -191,8 +193,8 @@
       <div class="wrap section split">
         <h2>Remember picking an album and just listening?</h2>
         <div>
-          <p>That’s why we built Rewind. Open the collection you’ve put together over the years and let a record play. No ads, subscription or account required.</p>
-          <p>Your music, preferences and listening history stay on your device. For uncached online lyrics, the app sends the song title, artist, album and rounded duration to LRCLIB. A missing title can reveal a filename. Audio and artwork stay local.</p>
+          <p>That’s why we built Rewind. Open the collection you’ve put together over the years and let a record play. No ads. No subscriptions. No account required.</p>
+          <p>Your music, preferences and listening history stay on your device. For uncached online lyrics, the app sends the song title, artist, album and rounded duration to LRCLIB. If the title tag is missing, the title may come from the filename. Audio and artwork stay local.</p>
         </div>
       </div>
     </section>
@@ -202,7 +204,7 @@
       <h2 id="roadmap-title">On the dial.</h2>
       <div class="plans">
         <div><h3>Released</h3><p>Wheel navigation, local libraries, timed lyrics, listening history, Sleep Timer and the refreshed Rewind identity.</p></div>
-        <div><h3>Planned</h3><p>The Nostalgia Update will focus on classic mini-games, Android home-screen widgets and more themes.</p></div>
+        <div><h3>Planned</h3><p>Plans for the Nostalgia Update include classic mini-games, Android home-screen widgets and more themes.</p></div>
         <div><h3>Exploring</h3><p>Connected music libraries such as Jellyfin, offline caching and audio controls including an equalizer and ReplayGain.</p></div>
       </div>
       <a class="text-link" href="https://github.com/Abhinav-Anil-5670/Rewind/blob/main/ROADMAP.md">Full roadmap <svg aria-hidden="true"><use href="#external"/></svg></a>
@@ -214,7 +216,12 @@
         <div><p>Rewind is free software under the <a href="https://github.com/Abhinav-Anil-5670/Rewind/blob/main/LICENSE">MIT License</a>. Read the code, share a listening habit you’d like us to support or help fix a bug.</p>
         <div class="resources"><a href="https://github.com/Abhinav-Anil-5670/Rewind">Source code</a><a href="https://github.com/Abhinav-Anil-5670/Rewind/issues/new/choose">Bugs &amp; ideas</a><a href="https://github.com/Abhinav-Anil-5670/Rewind/blob/main/CONTRIBUTING.md">Contribute</a></div></div>
       </div>
-      <!-- statistics -->
+      <dl class="stats">
+        <div><dt>Latest stable release</dt><dd id="release">Unavailable</dd></div>
+        <div><dt>GitHub stars</dt><dd id="stars">Unavailable</dd></div>
+        <div><dt>APK downloads from available stable GitHub releases</dt><dd id="downloads">Unavailable</dd></div>
+      </dl>
+      <p class="fine">GitHub counts downloads, including repeats and updates. Deleted releases aren’t included.</p>
     </section>
   </main>
 

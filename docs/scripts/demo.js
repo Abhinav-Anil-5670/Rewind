@@ -194,6 +194,10 @@
     if (event.key === 'Enter' && event.target.closest('button')) return;
     event.preventDefault();
     if (event.repeat && !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    // After browsing from a wheel button, Enter should choose the new row.
+    if (wheel.contains(event.target) && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
+      player.focus({ preventScroll: true });
+    }
     keys[event.key]();
   });
 
@@ -247,5 +251,7 @@
   wheel.addEventListener('pointerup', endGesture);
 
   reset();
-  get('simulation').hidden = player.hidden = get('guide').hidden = get('reset').hidden = get('try-theme').hidden = false;
+  for (const id of ['player', 'simulation', 'guide', 'reset', 'try-theme']) {
+    get(id).hidden = false;
+  }
 })();

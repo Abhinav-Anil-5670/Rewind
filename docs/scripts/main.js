@@ -42,11 +42,36 @@
   });
   slider.hidden = false;
 
+  // Native lazy loading can fetch several screens ahead on slow connections.
+  // Reserve the image box and let the original markup work without scripting.
+  const observer = 'IntersectionObserver' in window && new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const image = entry.target;
+      observer.unobserve(image);
+      if (image.dataset.src) image.src = image.dataset.src;
+    }
+  }, { rootMargin: '500px' });
+  document.querySelectorAll('noscript.preview').forEach(placeholder => {
+    const template = document.createElement('template');
+    template.innerHTML = placeholder.textContent;
+    const image = template.content.firstElementChild;
+    if (observer) {
+      image.dataset.src = image.getAttribute('src');
+      image.removeAttribute('src');
+      observer.observe(image);
+    }
+    placeholder.replaceWith(image);
+  });
+
   const feature = document.querySelector('.feature-photo img');
   document.querySelectorAll('.topics details').forEach((item) => {
     item.addEventListener('toggle', () => {
-      if (!item.open) return;
-      feature.src = 'screenshots/' + item.dataset.image + '.webp';
+      const path = 'screenshots/' + item.dataset.image + '.webp';
+      if (!item.open || feature.dataset.src === path) return;
+      delete feature.dataset.src;
+      if (observer) observer.unobserve(feature);
+      feature.src = path;
       feature.alt = 'Rewind screen for ' + item.querySelector('summary').textContent;
     });
   });
