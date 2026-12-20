@@ -19,6 +19,8 @@ Rewind is an iPod-inspired music player for Android. Pick a folder, turn the whe
   <a href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest/download/Rewind.apk"><img src="https://img.shields.io/badge/Download_Android_APK-2166ad?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download the stable Rewind APK for Android"></a>
 </p>
 <p align="center">
+  <!-- After verifying GitHub Pages, uncomment the official website link below. -->
+  <!-- <a href="https://abhinav-anil-5670.github.io/Rewind/">Official website</a> · -->
   <a href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest">Latest stable release</a> ·
   <a href="#install-on-android">Installation</a> ·
   <a href="#see-rewind-in-action">Watch the 23-second demo</a> ·
