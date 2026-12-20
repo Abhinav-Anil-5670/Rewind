@@ -1,0 +1,124 @@
+#demo .split { background: radial-gradient(ellipse at 77% 56%, #343432, transparent 52%) }
+.instructions { max-width: 435px }
+.instructions h2 { font-size: clamp(56px, 6.8vw, 100px) }
+.light { width: 9px; height: 9px; background: #ff7947; border-radius: 50% }
+.commands { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-block: 30px; font-size: 15px }
+.commands p { margin: 0 }
+kbd { display: inline-block; padding: 6px 8px; border: 1px solid #ffffff65; border-radius: 5px; min-width: 30px; text-align: center }
+kbd:last-child { margin-right: 6px }
+#reset { min-height: 44px; margin-top: 16px; font-size: 15px }
+.sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+#player {
+  --metal: linear-gradient(142deg, #989d9e 8%, #f4f5f5 25%, #c6cbcc 52%, #f8f8f5 72%, #adafb0 90%);
+  --grain: repeating-linear-gradient(0deg, #0001, transparent 1px, #fff2 2px, transparent 3px);
+  --dial: linear-gradient(#fefdfa, #e6e5de);
+  --keys: #555f63;
+  --panel: #f6f5ef;
+  --text: #15222a;
+  --bar: linear-gradient(#fafafa, #d4dada);
+  --active: linear-gradient(#3680c9, #205eaa);
+  --selected: white;
+  container-type: inline-size;
+  width: min(100%, 342px);
+  justify-self: center;
+  background: var(--grain), var(--metal);
+  color: var(--text);
+  border-radius: 9% / 4.8%;
+  padding-bottom: min(17%, 54px);
+  box-shadow: inset 0 0 0 1px #0007, inset 2px 2px 4px #fff8, inset -2px -2px 4px #0004, 0 4px 1px #828282, 0 24px 38px #0008;
+  user-select: none;
+  -webkit-user-select: none;
+  scroll-margin: 24px;
+}
+#player[data-finish=Midnight] {
+  --metal: linear-gradient(150deg, #101214, #484e55, #202428, #373b42, #101214);
+  --keys: #ebeef0;
+  --dial: linear-gradient(#464b51, #26292e);
+  --panel: #20272c;
+  --text: #f5f6f6;
+  --bar: linear-gradient(#444e54, #32393e);
+  --active: linear-gradient(#446582, #294b68);
+}
+#player[data-finish=Retro] {
+  --metal: linear-gradient(140deg, #aaa997, #ecebd9, #c4c2a8, #f6f3dc, #b5b49d);
+  --keys: #535540;
+  --dial: linear-gradient(#f3f1da, #d0ceb3);
+  --panel: #c4d1a1;
+  --text: #21351e;
+  --bar: linear-gradient(#d2ddaf, #a5b58a);
+  --active: #30441f;
+  --selected: #eef8ca;
+}
+#player[data-finish=Retro] .sleeve { filter: grayscale(1); mix-blend-mode: multiply }
+.engraving { font: bold 2.7cqw/1 Arial, sans-serif; letter-spacing: .32em; color: var(--keys); text-align: center; padding: 9cqw 0 5cqw }
+.display {
+  margin-inline: 6%;
+  background: var(--panel);
+  border: 1.8cqw solid #444b4c;
+  border-radius: 2.6cqw;
+  box-shadow: 0 1px 1px #fffd, 0 -1px 2px #0006;
+  overflow: hidden;
+  font: 600 max(11px, 3.8cqw)/1.2 Arial, sans-serif;
+}
+.bar, .entry, .track-info, .times { display: flex; align-items: center; justify-content: space-between }
+.bar { height: 9cqw; padding: 0 2.5cqw; background: var(--bar); box-shadow: inset 0 -1px #0002 }
+#counter, .times, #screen small { font-size: max(10px, 3.15cqw) }
+#screen { height: 61cqw; display: flex }
+#screen ul { margin: 0; padding: 0; flex: 1; list-style: none; display: grid; grid-auto-rows: 1fr; max-height: 100% }
+#screen li { padding: 0; max-height: 14cqw }
+.entry { width: 100%; height: 100%; padding-inline: 2.5cqw; text-align: left; gap: 2cqw }
+.entry[aria-current=true] { background: var(--active); color: var(--selected) }
+.entry span:last-child { margin-left: auto }
+#player button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px }
+.album { width: 44%; border-left: 1px solid #8884; display: grid; place-content: center; justify-items: center; text-align: center; gap: 1cqw }
+.sleeve {
+  display: block;
+  width: 28cqw;
+  aspect-ratio: 1;
+  margin: 0 auto 3cqw;
+  transform: rotate(-5deg);
+  box-shadow: 0 1cqw 2cqw #0004;
+  background: linear-gradient(165deg, transparent 55%, #af3529 55% 63%, transparent 63%),
+    linear-gradient(195deg, transparent 60%, #552038 60% 72%, #201d35 72%),
+    radial-gradient(circle at 60% 40%, #ffe19d 23%, transparent 24%), #fc805a;
+}
+.art1 { background: repeating-radial-gradient(ellipse at 70% 95%, #f9b42e 0 9%, #116064 9% 19%, #ebddab 19% 25%) }
+.art2 { background: repeating-conic-gradient(from 10deg at 35% 65%, #242449 0deg 11deg, #c3b5ee 11deg 22deg) }
+.entry .sleeve { width: 10cqw; margin: 0; transform: none }
+.playback { width: 100%; padding: 3cqw; font-size: 4cqw }
+.track-info { justify-content: start; gap: 4cqw; height: 28cqw }
+.track-info .sleeve { width: 25cqw; margin: 0; transform: none }
+.track-info small { display: block; margin-top: 1.4cqw; font-weight: normal }
+#screen .switch { display: block; margin: 1.5cqw auto; background: var(--bar); border: 1px solid #80808052; font-size: 3.5cqw; padding: 2cqw 4cqw; border-radius: 1cqw }
+#screen progress { display: block; width: 100%; height: 2cqw; accent-color: var(--text); margin: 2.5cqw 0 1cqw }
+.verse { font-weight: 400; font-size: 3.7cqw; line-height: 1.85; height: 28cqw }
+.verse strong { display: block; text-decoration: underline; text-underline-offset: 3px }
+.wheel {
+  width: 72%;
+  aspect-ratio: 1;
+  margin: 16cqw auto 0;
+  position: relative;
+  border-radius: 50%;
+  background: var(--dial);
+  color: var(--keys);
+  box-shadow: 0 -1px 1px 1px #0006, 0 1px 1px 1px #fff9;
+  touch-action: none;
+  cursor: grab;
+  -webkit-touch-callout: none;
+}
+.wheel:active { cursor: grabbing }
+.wheel button { position: absolute; width: 30%; height: 30%; font: bold max(11px, 3.45cqw) Arial, sans-serif; border-radius: 50%; touch-action: none }
+.wheel button:active { background-color: #80808024; transform: scale(.96) }
+#prev { left: 1%; top: 35% }
+#next { right: 1%; top: 35% }
+#play { bottom: 1%; left: 35% }
+#menu { top: 1%; left: 35% }
+#select { inset: 31%; width: 38%; height: 38%; background: var(--grain), var(--metal); box-shadow: 0 1px 2px #0004, inset 0 0 0 1px #0004 }
+@media (max-width: 740px) {
+  #demo .split { gap: 20px; background: none }
+  .commands { display: none }
+  .instructions h2 br { display: none }
+  .instructions h2 { font-size: 44px }
+  .instructions .fine { margin-top: 12px }
+  #player { max-width: 310px; padding-bottom: 46px }
+}

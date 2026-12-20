@@ -21,7 +21,9 @@
   <meta name="twitter:description" content="Your music. Your library. The classic click wheel.">
   <meta name="twitter:image" content="https://abhinav-anil-5670.github.io/Rewind/assets/branding/social-preview.png">
   <link rel="stylesheet" href="styles/main.css">
+  <link rel="stylesheet" href="styles/demo.css">
   <script defer src="scripts/main.js"></script>
+  <script defer src="scripts/demo.js"></script>
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -85,17 +87,33 @@
       <div class="wrap split section">
         <div class="instructions">
           <p class="eyebrow"><i class="light"></i>Interactive browser demo</p>
-          <h2 id="demo-title">Take it for<br>a spin.</h2>
-          <p>Drag around the wheel to scroll. Press the center to select, or tap a row. MENU takes you back.</p>
-          <div class="commands">
+          <h2 id="demo-title">Take it for <br>a spin.</h2>
+          <div id="guide" hidden>
+            <p>Drag around the wheel to scroll. Press the center to select, or tap a row. MENU takes you back.</p>
+            <div class="commands">
             <p><kbd>↑</kbd> <kbd>↓</kbd> Browse</p><p><kbd>Enter</kbd> Select</p>
             <p><kbd>Esc</kbd> Back</p><p><kbd>Space</kbd> Play / pause</p>
           </div>
-          <p class="fine">A silent simulation with fictional songs. Your files stay out of the browser. Download the Android app to play your own library.</p>
+          </div>
+          <p class="fine" id="simulation" hidden>A silent simulation with fictional songs. Your files stay out of the browser. Download the Android app to play your own library.</p>
           <button id="reset" hidden>↺ &nbsp; Reset demo</button>
         </div>
-        <noscript><a href="demo/rewind-demo.gif">Watch the Android walkthrough instead</a></noscript>
-        <!-- player -->
+        <noscript>Enable JavaScript to try the wheel or <a href="demo/rewind-demo.gif">watch the Android walkthrough</a>.</noscript>
+        <div id="player" role="group" aria-label="Rewind demo player" aria-describedby="guide" tabindex="0" hidden>
+          <div class="engraving" aria-hidden="true">REWIND</div>
+          <div class="display">
+            <div class="bar"><strong id="screen-title"></strong><span id="counter"></span></div>
+            <div id="screen"></div>
+          </div>
+          <div class="wheel" role="group" aria-label="Click wheel">
+            <button id="menu" aria-label="Menu, go back">MENU</button>
+            <button id="prev" aria-label="Previous song">◀◀</button>
+            <button id="select" aria-label="Select highlighted item"></button>
+            <button id="next" aria-label="Next song">▶▶</button>
+            <button id="play" aria-label="Play or pause" aria-pressed="false">▶ Ⅱ</button>
+          </div>
+          <span id="announce" role="status" class="sr-only"></span>
+        </div>
       </div>
     </section>
 
@@ -137,7 +155,7 @@
       <div class="wrap section">
         <p class="eyebrow">02 / Themes</p>
         <h2 id="themes-title">Three finishes. One wheel.</h2>
-        <p>Choose a finish under Settings → Appearance. Select one below to try it in the demo.</p>
+        <p>Choose a finish under Settings → Appearance. <span id="try-theme" hidden>Select one below to try it in the demo.</span></p>
         <div class="finishes">
           <a href="screenshots/theme-silver.webp" data-theme="Silver"><img loading="lazy" width="800" height="1600" src="screenshots/theme-silver.webp" alt="Echo Parade on the Silver player"><span>Silver <svg aria-hidden="true"><use href="#external"/></svg></span></a>
           <a href="screenshots/theme-midnight.webp" data-theme="Midnight"><img loading="lazy" width="800" height="1600" src="screenshots/theme-midnight.webp" alt="Echo Parade on the Midnight player"><span>Midnight <svg aria-hidden="true"><use href="#external"/></svg></span></a>
