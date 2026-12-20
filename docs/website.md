@@ -4,15 +4,32 @@ The landing page is plain HTML, CSS and JavaScript in `docs/`. GitHub Pages serv
 
 ## Preview locally
 
-From the repository root on macOS or Linux with Python 3, run the following commands.
+Use a local server that supports HTTP byte ranges for MP3 seeking. These commands use Ruby with WEBrick from the repository root on macOS or Linux.
 
 ```sh
 mkdir -p .expo/pages-preview
 test -L .expo/pages-preview/Rewind || ln -s "$PWD/docs" .expo/pages-preview/Rewind
-python3 -m http.server 8000 --bind 127.0.0.1 --directory .expo/pages-preview
+ruby -run -e httpd .expo/pages-preview -b 127.0.0.1 -p 8000
 ```
 
 Open [the local site](http://127.0.0.1:8000/Rewind/). Check the narrow menu, wheel, themes and APK links. Open [the error page](http://127.0.0.1:8000/Rewind/404.html) directly because the simple server has its own default missing-page response. Stop the server with Ctrl+C.
+
+## Try the audio demo
+
+[Open the local player](http://127.0.0.1:8000/Rewind/#demo). Select a track from All Songs or an album, or press Play. MENU backs out without stopping playback. The selected list becomes the queue. Manual skips wrap, including when paused. At the end of a track, Repeat One replays it, Repeat All wraps the queue, and Off stops after the last track.
+
+- Turn the wheel to adjust volume. Press center to switch to seeking. The on-screen slider provides the same adjustments. Some mobile browsers reserve volume for hardware buttons.
+- Hold center on Now Playing, tap Options, or press **O** for shuffle, repeat and Sample Lyrics. The four original example lines mark quarters of the current track. Select a line to seek. All six tracks are instrumental.
+- With the player focused, use the up and down arrows to browse or adjust, Enter to select, Escape to go back, Space to play or pause, and the left and right arrows to skip. Arrow keys adjust a focused slider.
+- **Wheel clicks** toggles synthesized feedback. Theme, volume, click, shuffle and repeat preferences use local storage when available. **Reset demo** stops playback, clears the source and restores defaults.
+
+### Playback checks before publication
+
+1. Reload with the network panel open. Expect no MP3 requests until Play or track selection. Confirm that pausing freezes the clock and that choosing the playing song again preserves its position.
+2. Seek near the end and check automatic advance, all repeat modes and a shuffled pass without duplicates. Skip rapidly, switch themes and browse menus while listening. Only one track should be audible.
+3. Try a blocked MP3 request, restore access and retry. Check a range request for HTTP 206 if seeking fails. Basic local servers that return only HTTP 200 for range requests can prevent seeking.
+4. Check keyboard focus, wheel gestures, volume, muted clicks, sample line seeking, reload and reset. Test touch and interruptions on physical phones. Media Session actions, background playback and lock-screen controls vary by browser and device.
+5. Review [recording sources and rights](assets/demo/README.md) and audition all six masters before publishing audio changes.
 
 ## Publish with GitHub Pages
 
@@ -30,6 +47,6 @@ Keep `.nojekyll` in place. The canonical URL, social metadata, sitemap and error
 ## Content and data
 
 - The screenshots and walkthrough are the existing Android captures. The website uses the approved branding and a byte-for-byte copy of the resized social preview in `docs/assets/branding/`.
-- The silent browser demo uses original fictional track data and sample verses in `scripts/demo.js`. The geometric album covers are original CSS gradients in `styles/demo.css`. The decorative record is CSS in `styles/main.css`. The demo never reads local files.
+- The browser demo uses one native audio element with no initial source. The [local catalog](assets/demo/library.js) includes six offline-rendered MP3s and an independent sample verse. The geometric album covers are original CSS gradients in `styles/demo.css`. The decorative record is CSS in `styles/main.css`. The demo never reads local files.
 - The website reads public GitHub repository and release information without credentials. It caches valid results in local storage for one hour. Downloads count published stable assets named `Rewind.apk` or `Rewind-vX.Y.Z.apk` across available release pages, once per asset ID. Updates and repeats count. Deleted releases, drafts, pre-releases, checksums and archives are excluded. Missing data or a failed page leaves the corresponding metric unavailable. Direct downloads work independently.
 - The project's MIT License does not replace third-party terms. Historical asset ownership and attribution questions and the iOS podspec licensing discrepancy remain open.
