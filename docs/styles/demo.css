@@ -85,14 +85,19 @@ kbd:last-child { margin-right: 6px }
 .art1 { background: repeating-radial-gradient(ellipse at 70% 95%, #f9b42e 0 9%, #116064 9% 19%, #ebddab 19% 25%) }
 .art2 { background: repeating-conic-gradient(from 10deg at 35% 65%, #242449 0deg 11deg, #c3b5ee 11deg 22deg) }
 .entry .sleeve { width: 10cqw; margin: 0; transform: none }
-.playback { width: 100%; padding: 3cqw; font-size: 4cqw }
-.track-info { justify-content: start; gap: 4cqw; height: 28cqw }
+.playback { width: 100%; padding: 2cqw 3cqw; font-size: 4cqw }
+.track-info { justify-content: start; gap: 4cqw; height: 26cqw }
 .track-info .sleeve { width: 25cqw; margin: 0; transform: none }
 .track-info small { display: block; margin-top: 1.4cqw; font-weight: normal }
 #screen .switch { display: block; margin: 1.5cqw auto; background: var(--bar); border: 1px solid #80808052; font-size: 3.5cqw; padding: 2cqw 4cqw; border-radius: 1cqw }
-#screen progress { display: block; width: 100%; height: 2cqw; accent-color: var(--text); margin: 2.5cqw 0 1cqw }
-.verse { font-weight: 400; font-size: 3.7cqw; line-height: 1.85; height: 28cqw }
-.verse strong { display: block; text-decoration: underline; text-underline-offset: 3px }
+.tools { display: flex; justify-content: center; gap: 2cqw }
+#screen .switch { margin-inline: 0; min-height: 26px }
+#adjust { width: 100%; margin: 0; height: 7cqw; display: block; accent-color: var(--text) }
+#adjust:focus-visible { outline: 2px solid var(--text); outline-offset: 0 }
+#retry { width: 100%; font-size: 3.6cqw; text-decoration: underline; height: 8cqw }
+.verse { height: 30cqw; text-align: center; font-weight: 400 }
+.verse button { display: block; width: 100%; height: 6.3cqw; font-size: 3.7cqw }
+.verse [aria-current=true] { font-weight: bold; text-decoration: underline; text-underline-offset: 2px }
 .wheel {
   width: 72%;
   aspect-ratio: 1;
