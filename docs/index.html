@@ -91,14 +91,17 @@
           <p class="eyebrow"><i class="light"></i>Interactive browser demo</p>
           <h2 id="demo-title">Take it for <br>a spin.</h2>
           <div id="guide" hidden>
-            <p>Drag around the wheel to scroll. Press the center to select, or tap a row. MENU takes you back.</p>
+            <p>Turn the wheel to browse. Press center to select, or tap a row. On Now Playing, press center to switch between volume and seek. Hold for options.</p>
             <div class="commands">
               <p><kbd>↑</kbd> <kbd>↓</kbd> Browse</p><p><kbd>Enter</kbd> Select</p>
               <p><kbd>Esc</kbd> Back</p><p><kbd>Space</kbd> Play / pause</p>
             </div>
           </div>
           <p class="fine" id="demo-copy" hidden>Listen to six original instrumentals. Your music files stay out of the browser. Download the Android app to play your own library.</p>
-          <button id="reset" hidden>↺ &nbsp; Reset demo</button>
+          <div class="demo-settings">
+            <button id="reset" hidden>↺ &nbsp; Reset demo</button>
+            <button id="clicks" hidden aria-pressed="true">Wheel clicks <span>on</span></button>
+          </div>
         </div>
         <noscript>Enable JavaScript to try the wheel or <a href="demo/rewind-demo.gif">watch the Android walkthrough</a>.</noscript>
         <div id="player" role="group" aria-label="Rewind demo player" aria-describedby="guide" tabindex="0" hidden>
@@ -113,7 +116,7 @@
             <button id="prev" aria-label="Previous song">◀◀</button>
             <button id="select" aria-label="Select highlighted item"></button>
             <button id="next" aria-label="Next song">▶▶</button>
-            <button id="play" aria-label="Play or pause" aria-pressed="false">▶ Ⅱ</button>
+            <button id="play" aria-label="Play">▶ Ⅱ</button>
           </div>
           <span id="announce" role="status" class="sr-only"></span>
         </div>

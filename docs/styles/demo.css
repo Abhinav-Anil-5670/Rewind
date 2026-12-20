@@ -6,7 +6,9 @@
 .commands p { margin: 0 }
 kbd { display: inline-block; padding: 6px 8px; border: 1px solid #ffffff65; border-radius: 5px; min-width: 30px; text-align: center }
 kbd:last-child { margin-right: 6px }
-#reset { min-height: 44px; margin-top: 16px; font-size: 15px }
+.demo-settings { display: flex; gap: 24px; flex-wrap: wrap }
+#clicks span { font-weight: bold }
+#reset, #clicks { min-height: 44px; margin-top: 16px; font-size: 15px }
 .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
 #player {
   --metal: linear-gradient(142deg, #989d9e 8%, #f4f5f5 25%, #c6cbcc 52%, #f8f8f5 72%, #adafb0 90%);
@@ -16,7 +18,7 @@ kbd:last-child { margin-right: 6px }
   --panel: #f6f5ef;
   --text: #15222a;
   --bar: linear-gradient(#fafafa, #d4dada);
-  --active: linear-gradient(#3680c9, #205eaa);
+  --active: linear-gradient(#286eae, #205eaa);
   --selected: white;
   container-type: inline-size;
   width: min(100%, 342px);
@@ -89,14 +91,16 @@ kbd:last-child { margin-right: 6px }
 .track-info { justify-content: start; gap: 4cqw; height: 26cqw }
 .track-info .sleeve { width: 25cqw; margin: 0; transform: none }
 .track-info small { display: block; margin-top: 1.4cqw; font-weight: normal }
-#screen .switch { display: block; margin: 1.5cqw auto; background: var(--bar); border: 1px solid #80808052; font-size: 3.5cqw; padding: 2cqw 4cqw; border-radius: 1cqw }
+#screen .switch { display: block; margin: 1.5cqw 0; min-height: 26px; background: var(--bar); border: 1px solid #80808052; font-size: 3.5cqw; padding: 2cqw 4cqw; border-radius: 1cqw }
 .tools { display: flex; justify-content: center; gap: 2cqw }
-#screen .switch { margin-inline: 0; min-height: 26px }
-#adjust { width: 100%; margin: 0; height: 7cqw; display: block; accent-color: var(--text) }
+#adjust { width: 100%; margin: 0; height: max(24px, 7cqw); display: block; accent-color: var(--text) }
 #adjust:focus-visible { outline: 2px solid var(--text); outline-offset: 0 }
-#retry { width: 100%; font-size: 3.6cqw; text-decoration: underline; height: 8cqw }
-.verse { height: 30cqw; text-align: center; font-weight: 400 }
-.verse button { display: block; width: 100%; height: 6.3cqw; font-size: 3.7cqw }
+#retry { width: 100%; font-size: 3.6cqw; text-decoration: underline; height: max(24px, 8cqw) }
+.times { gap: 3cqw; font-variant-numeric: tabular-nums }
+.times progress { flex: 1; width: 0; height: 2cqw; accent-color: var(--text) }
+.mode-hint { display: block; text-align: center; margin-top: 2cqw; font-weight: 400 }
+.verse { min-height: 37cqw; text-align: center; font-weight: 400 }
+.verse button { display: block; width: 100%; height: max(24px, 8cqw); font-size: 3.7cqw }
 .verse [aria-current=true] { font-weight: bold; text-decoration: underline; text-underline-offset: 2px }
 .wheel {
   width: 72%;

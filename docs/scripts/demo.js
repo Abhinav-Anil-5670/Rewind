@@ -1,4 +1,5 @@
 import { albums, songs, sample } from '../assets/demo/library.js';
+import { wheelFeedback } from './clicks.js';
 import { createPlayback, repeats, themes } from './audio.js';
 
 const get = id => document.getElementById(id);
@@ -19,6 +20,20 @@ let gesture;
 let suppressClick = false;
 const music = createPlayback(get('music'), onPlayback);
 const prefs = music.prefs;
+const feedback = wheelFeedback(prefs);
+
+function showClicks() {
+  get('clicks').hidden = !feedback.supported;
+  get('clicks').setAttribute('aria-pressed', String(prefs.clicks));
+  get('clicks').querySelector('span').textContent = prefs.clicks ? 'on' : 'off';
+}
+
+get('clicks').addEventListener('click', () => {
+  music.save({ clicks: !prefs.clicks });
+  showClicks();
+  if (prefs.clicks) feedback.tick();
+});
+
 const tracks = () => page === 'All Songs' ? songs : byAlbum[albums.findIndex(album => album.title === page)];
 const playback = () => page === now || page === lyrics;
 const time = value => Math.floor(value / 60) + ':' + String(Math.floor(value % 60)).padStart(2, '0');
@@ -44,7 +59,6 @@ function renderList() {
   const rows = items();
   const track = music.track;
   const settings = [prefs.shuffle ? 'On' : 'Off', prefs.repeat];
-  get('counter').textContent = (cursor + 1) + ' / ' + rows.length;
   screen.innerHTML = '<ul aria-labelledby="screen-title">' + rows.map((item, index) => {
     const art = page === 'Albums' ? cover(index) : '';
     const setting = page === options && settings[index];
@@ -69,9 +83,9 @@ function renderPlayback() {
     <div class="tools"><button class="switch" id="mode"></button>
     <button class="switch" id="more">${page === now ? 'Options' : now}</button></div>
     <input type="range" id="adjust" min="0">
-    <div class="times"><span></span><span></span></div>
+    <div class="times"><span></span><progress aria-label="Playback progress"></progress><span></span></div>
+    <small class="mode-hint"></small>
     <button id="retry" hidden></button></div>`;
-  updateControls();
 }
 
 function render(speak = true) {
@@ -81,8 +95,9 @@ function render(speak = true) {
   get('screen-title').textContent = page;
   if (playback()) renderPlayback();
   else renderList();
+  updateControls();
   if (focused) {
-    const target = (focusId && get(focusId)) || screen.querySelector('[aria-current=true], .switch');
+    const target = (focusId && get(focusId)) || screen.querySelector('[aria-current=true], .switch:not([hidden])');
     target?.focus({ preventScroll: true });
   }
   if (speak) announce([page, playback() ? music.track.title : items()[cursor], music.status()].join(', '));
@@ -92,6 +107,9 @@ function updateTime() {
   if (!playback()) return;
   const position = music.position();
   const duration = music.duration();
+  const progress = screen.querySelector('progress');
+  progress.max = duration;
+  progress.value = position;
   screen.querySelector('.times span').textContent = time(position);
   screen.querySelector('.times span:last-child').textContent = '−' + time(Math.max(0, duration - position));
   if (mode === 'Seek' || page === lyrics) {
@@ -101,7 +119,10 @@ function updateTime() {
   }
   if (page === lyrics) {
     const line = Math.min(sample.length - 1, Math.floor(position * sample.length / duration));
-    for (const row of screen.querySelectorAll('[data-line]')) {
+    const verse = screen.querySelector('.verse');
+    if (verse.dataset.current === String(line)) return;
+    verse.dataset.current = line;
+    for (const row of verse.querySelectorAll('[data-line]')) {
       row.setAttribute('aria-current', String(Number(row.dataset.line) === line));
     }
   }
@@ -109,13 +130,26 @@ function updateTime() {
 
 function updateControls() {
   get('play').setAttribute('aria-label', music.canPause ? 'Pause' : 'Play');
-  get('play').setAttribute('aria-pressed', String(music.canPause));
-  if (!playback()) return;
+  get('select').setAttribute('aria-label', page === now ?
+    (music.canSetVolume ? 'Switch volume and seek, hold for playback options' : 'Playback options') :
+    page === lyrics ? now : 'Select highlighted item');
+  if (!playback()) {
+    get('counter').textContent = music.error ? 'Play to retry' : (cursor + 1) + ' / ' + items().length;
+    return;
+  }
   get('counter').textContent = music.status();
   const slider = get('adjust');
   const volume = mode === 'Volume' && page === now;
   get('mode').textContent = volume ? 'Volume ' + prefs.volume + '%' : 'Seek';
-  get('mode').disabled = !music.canSetVolume || page === lyrics;
+  get('mode').hidden = !music.canSetVolume || page === lyrics;
+  get('mode').setAttribute('aria-label', volume ? 'Volume ' + prefs.volume + '%, switch to seek' : 'Seek, switch to volume');
+  get('more').setAttribute('aria-label', page === now ? options : now);
+  if (page === now) get('more').setAttribute('aria-keyshortcuts', 'o');
+  slider.hidden = page === lyrics;
+  const hint = screen.querySelector('.mode-hint');
+  hint.hidden = !!music.error || page === lyrics;
+  hint.textContent = !music.canSetVolume ? 'Use device buttons for volume' :
+    'Center switches to ' + (volume ? 'seek' : 'volume') + ' · Hold for options';
   slider.setAttribute('aria-label', volume ? 'Volume' : 'Track position');
   slider.step = volume ? '1' : '0.1';
   if (volume) {
@@ -123,6 +157,7 @@ function updateControls() {
     slider.value = prefs.volume;
     slider.setAttribute('aria-valuetext', prefs.volume + '%');
   }
+  screen.querySelector('.tools').hidden = page === lyrics && !!music.error;
   get('retry').hidden = !music.error;
   get('retry').textContent = music.error ? music.error + ' · Retry' : '';
   updateTime();
@@ -133,8 +168,7 @@ function onPlayback(type) {
   if (type === 'track') {
     render(false);
     announce(music.track.title + ', ' + music.track.artist);
-  }
-  updateControls();
+  } else updateControls();
   if (music.error) announce(music.error + '. Press play to retry.');
 }
 
@@ -160,7 +194,7 @@ function setTheme(theme) {
 }
 
 function switchMode() {
-  if (!music.canSetVolume) return;
+  if (!music.canSetVolume) return openPage(options);
   mode = mode === 'Volume' ? 'Seek' : 'Volume';
   updateControls();
   announce(mode);
@@ -174,6 +208,7 @@ function select() {
     back();
   } else if (page === now) switchMode();
   else if (page === lyrics) {
+    if (history.at(-1)?.page === options) history.pop();
     if (history.at(-1)?.page === now) back();
     else {
       page = now;
@@ -195,8 +230,13 @@ function select() {
 
 function browse(steps) {
   if (playback()) {
-    if (page === now && mode === 'Volume') music.volume(prefs.volume + steps * 5);
-    else music.seek(music.position() + steps * 2);
+    if (page === now && mode === 'Volume') {
+      music.volume(prefs.volume + steps * 5);
+      announce('Volume ' + prefs.volume + '%');
+    } else {
+      music.seek(music.position() + steps * 2);
+      announce('Position ' + time(music.position()));
+    }
     updateControls();
   } else {
     const count = items().length;
@@ -216,7 +256,11 @@ screen.addEventListener('input', event => {
 screen.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.id === 'retry') return music.play();
+  feedback.tick();
+  if (button.id === 'retry') {
+    player.focus({ preventScroll: true });
+    return music.play();
+  }
   if (button.id === 'more' && page === now) return openPage(options);
   if (button.dataset.line) return music.seek(Number(button.dataset.line) * music.duration() / sample.length);
   if (button.dataset.index) cursor = Number(button.dataset.index);
@@ -228,6 +272,7 @@ get('reset').addEventListener('click', () => {
   page = home;
   cursor = 0;
   music.reset();
+  showClicks();
   render(false);
   player.focus();
   announce('Demo reset. Main Menu, All Songs.');
@@ -256,9 +301,11 @@ const actions = {
 const keys = {
   ArrowUp: () => browse(playback() ? 1 : -1), ArrowDown: () => browse(playback() ? -1 : 1),
   ArrowLeft: actions.prev, ArrowRight: actions.next, Enter: select, Escape: back, ' ': actions.play,
+  o: () => openPage(options),
 };
 player.addEventListener('keydown', event => {
   if (event.metaKey || event.ctrlKey || event.altKey || !Object.hasOwn(keys, event.key)) return;
+  if (event.key === 'o' && page !== now) return;
   if (event.key === 'Enter' && event.target.closest('button')) return;
   if (event.key.startsWith('Arrow') && event.target.id === 'adjust') return;
   event.preventDefault();
@@ -266,18 +313,43 @@ player.addEventListener('keydown', event => {
   if (wheel.contains(event.target) && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
     player.focus({ preventScroll: true });
   }
+  feedback.tick();
   keys[event.key]();
 });
 
 wheel.addEventListener('click', event => {
   if (event.detail && suppressClick) return;
   const button = event.target.closest('button');
-  if (button) actions[button.id]();
+  if (button) {
+    feedback.tick();
+    actions[button.id]();
+  }
 });
+let hold;
+function cancelHold() {
+  clearTimeout(hold?.timer);
+  hold = null;
+}
+get('select').addEventListener('contextmenu', event => event.preventDefault());
+window.addEventListener('blur', cancelHold);
 wheel.addEventListener('pointerdown', event => {
   if (!event.isPrimary || event.button !== 0) return;
   suppressClick = false;
-  if (event.target.id === 'select') return;
+  feedback.unlock();
+  if (event.target.id === 'select') {
+    if (page !== now) return;
+    event.target.setPointerCapture(event.pointerId);
+    hold = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      timer: setTimeout(() => {
+        if (page !== now) return;
+        suppressClick = true;
+        feedback.tick();
+        openPage(options);
+      }, 550),
+    };
+    return;
+  }
   const rect = wheel.getBoundingClientRect();
   const x = rect.left + rect.width / 2;
   const y = rect.top + rect.height / 2;
@@ -288,6 +360,10 @@ wheel.addEventListener('pointerdown', event => {
   event.target.setPointerCapture(event.pointerId);
 });
 wheel.addEventListener('pointermove', event => {
+  if (hold?.id === event.pointerId && Math.hypot(event.clientX - hold.x, event.clientY - hold.y) > 14) {
+    suppressClick = true;
+    cancelHold();
+  }
   if (!gesture || gesture.id !== event.pointerId) return;
   const dx = event.clientX - gesture.x;
   const dy = event.clientY - gesture.y;
@@ -306,12 +382,14 @@ wheel.addEventListener('pointermove', event => {
       gesture.remainder -= steps * step;
       suppressClick = true;
       player.focus({ preventScroll: true });
+      feedback.tick();
       browse(steps);
     }
   }
   gesture.angle = angle;
 });
 function endGesture(event) {
+  if (hold?.id === event.pointerId) cancelHold();
   if (gesture?.id === event.pointerId) gesture = null;
 }
 wheel.addEventListener('lostpointercapture', endGesture);
@@ -319,5 +397,5 @@ wheel.addEventListener('pointercancel', endGesture);
 wheel.addEventListener('pointerup', endGesture);
 
 render(false);
-updateControls();
+showClicks();
 for (const id of ['player', 'demo-copy', 'guide', 'reset', 'try-theme']) get(id).hidden = false;

@@ -87,10 +87,11 @@ export function createPlayback(audio, notify) {
   }
 
   function update(type = 'state') {
-    if (session && hasSource()) {
+    if (session) {
       try {
-        session.playbackState = status() === 'Playing' ? 'playing' : 'paused';
-        if (ready() && !audio.seeking && type !== 'time') {
+        if (hasSource() || session.metadata) session.playbackState = status() === 'Playing' ? 'playing' : 'paused';
+        if (!hasSource()) session.setPositionState?.();
+        else if (ready() && !audio.seeking) {
           session.setPositionState?.({ duration: duration(), position: Math.min(position(), duration()),
             playbackRate: audio.playbackRate });
         }
@@ -153,8 +154,10 @@ export function createPlayback(audio, notify) {
   function seek(seconds) {
     if (!Number.isFinite(seconds)) return;
     const target = Math.max(0, Math.min(duration(), seconds));
-    if (ready()) audio.currentTime = target;
-    else pendingSeek = target;
+    // Some engines emit ended even for a paused seek to the last sample.
+    const point = active() ? target : Math.min(target, Math.max(0, duration() - .01));
+    if (ready()) audio.currentTime = point;
+    else pendingSeek = point;
     update('position');
   }
 
