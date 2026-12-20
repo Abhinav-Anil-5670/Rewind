@@ -19,8 +19,7 @@ Rewind is an iPod-inspired music player for Android. Pick a folder, turn the whe
   <a href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest/download/Rewind.apk"><img src="https://img.shields.io/badge/Download_Android_APK-2166ad?style=for-the-badge&amp;logo=android&amp;logoColor=white" alt="Download the stable Rewind APK for Android"></a>
 </p>
 <p align="center">
-  <!-- After verifying GitHub Pages, uncomment the official website link below. -->
-  <!-- <a href="https://abhinav-anil-5670.github.io/Rewind/">Official website</a> · -->
+  <a href="https://abhinav-anil-5670.github.io/Rewind/"><strong>Official Website</strong></a> ·
   <a href="https://github.com/Abhinav-Anil-5670/Rewind/releases/latest">Latest stable release</a> ·
   <a href="#install-on-android">Installation</a> ·
   <a href="#see-rewind-in-action">Watch the 23-second demo</a> ·
@@ -117,7 +116,9 @@ The screenshots and demo come from the [v1.2.0 Android release](https://github.c
 
 ## Privacy and device support
 
-Your library, preferences and listening history stay on your device. Rewind doesn’t require cloud storage. Cached and embedded synchronized lyrics work offline. For an uncached online match, Rewind needs internet access and sends the title, artist, album and rounded duration to [LRCLIB](https://lrclib.net/docs). A missing title tag can expose a filename-derived title. Audio and artwork stay local.
+Your library, preferences and listening history stay on your device. Rewind doesn’t require cloud storage. Cached and embedded synchronized lyrics work offline. When you open Lyrics while online, Rewind can look up an uncached song before checking embedded lyrics. It sends the title, artist, album and rounded duration to [LRCLIB](https://lrclib.net/docs). A missing title tag can expose a filename-derived title. Audio and artwork stay local.
+
+**Android permissions.** Choose the files or folder Rewind can access through the system picker. The v1.2.1 APK requests neither microphone access nor broad storage access. It declares permissions for network connectivity, audio settings, vibration, wake locks and foreground media playback. It also declares permission to appear over other apps. You don’t need to grant overlay access to use Rewind.
 
 Android is the primary tested platform. Wheel clicks depend on system sound settings and the manufacturer. Sparse playback updates or background suspension can cause undercounting or delay timer expiry. Background and locked-screen sleep timers still need testing on a wider range of devices. Physical iOS support remains unverified.
 
@@ -137,4 +138,4 @@ Rewind is an independent project inspired by classic portable music players. It 
 
 ## License
 
-Rewind is released under the [MIT License](LICENSE). Third-party dependencies and assets retain their own licenses and attribution requirements.
+Rewind’s software is released under the [MIT License](LICENSE). Third-party dependencies and assets retain their own licenses and attribution requirements. See the [browser demo asset notes](docs/assets/demo/README.md) for recording and artwork details.

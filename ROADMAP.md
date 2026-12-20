@@ -4,14 +4,11 @@
 
 The next theme is nostalgia. Feedback from people who use the player can change the order of work. There are no promised dates.
 
-## Preparing v1.2.1 — Brand Refresh
-
-A minimalist Rewind monogram brings the launcher and public [branding](assets/branding/README.md) together. The update includes Android adaptive and monochrome icons. The player interface stays the same.
-
 ## Completed
 
 | Stable release | What shipped |
 | --- | --- |
+| [v1.2.1 — Brand Refresh](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.2.1) | New Rewind monogram, launcher icon, Android adaptive and monochrome icons and updated [public branding](assets/branding/README.md). The player interface stayed the same. |
 | [v1.2.0 — The Listening Experience](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.2.0) | Sleep Timer, Recently Played, Most Played and separate history controls. Playback starts and qualified plays are tracked independently. Lyrics gained clearer timing feedback and a simpler seek control. |
 | [v1.1.0 — Enhanced Classic Experience](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.1.0) | Hold center for Playback Options, including shuffle and repeat. Optional display touch, wheel-only setup and navigation, and interactive lyric browsing and seeking. |
 | [v1.0.0 — Initial Release](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.0.0) | Local music library, click wheel, metadata and artwork, Cover Flow, synchronized lyrics and background playback. |
