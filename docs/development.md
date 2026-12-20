@@ -15,7 +15,7 @@ npm ci
 npm start -- --lan
 ```
 
-For a foreground preview, open the QR code with an Expo Go client compatible with SDK 58 on the same network. For an emulator, start an Android virtual device and press **a** in the Expo terminal. Bring a short, unprotected test track. The checkout has no bundled music library.
+For a foreground preview, open the QR code with an Expo Go client compatible with SDK 58 on the same network. For an emulator, start an Android virtual device and press **a** in the Expo terminal. Bring a short, unprotected test track. The app ships without music. The six instrumental tracks under `docs/assets/demo/audio/` are only for the website.
 
 Expo Go has separate storage and lacks the local native modules. Use an installed build for full folder access, native wheel sounds, lock-screen integration, background playback and sleep timers. In Expo Go a JavaScript deadline handles timed pauses. End-of-song mode temporarily gives the decoder only the current item while preserving the logical queue.
 
@@ -93,6 +93,14 @@ The [playback engine](../src/audio/engine.js) owns the native playlist. Its chec
 [History](../src/audio/history.js) records a confirmed playback start independently of qualification. The [listening meter](../src/audio/listening.js) compares forward movement with elapsed time. A session can qualify once, at half of a known duration. The [SQLite repository](../src/db/history.js) guards writes with the session key and maintains separate recent and play-count timestamps. A running queue keeps its original snapshot when rankings change.
 
 The [lyrics service](../src/lyrics/service.js) checks a matching local cache, tries LRCLIB when enabled and connected, then falls back to embedded synchronized cues. Per-track timing adjustments are separate for each source. [Cue selection](../src/lyrics/timing.js) follows the playhead and reverses the offset when seeking.
+
+## Distribution notices
+
+Before distributing an APK, inventory the JavaScript modules in the release bundle and the resolved Android runtime dependencies, including packaged native libraries and their upstream components. The npm lockfile also contains build tools and platform variants that may never reach the device.
+
+- Collect the exact copyright, license and required attribution files from the versions shipped. Preserve existing notices and check any source availability or modification requirements. The root MIT license covers Rewind software and cannot replace these notices.
+- Compare the inventory with the signed APK and accompanying release materials. Verify that recipients who follow the direct download link can obtain the required notices. Document gaps before promoting a binary.
+- Review permissions in the final manifest against the features in use. Expo templates and Android libraries can add declarations beyond those listed in `app.json`.
 
 ## Android release automation
 

@@ -31,16 +31,16 @@ Open [the local site](http://127.0.0.1:8000/Rewind/). Check the narrow menu, whe
 4. Check keyboard focus, wheel gestures, volume, muted clicks, sample line seeking, reload and reset. Test touch and interruptions on physical phones. Media Session actions, background playback and lock-screen controls vary by browser and device.
 5. Review [recording sources and rights](assets/demo/README.md) and audition all six masters before publishing audio changes.
 
-## Publish with GitHub Pages
+## GitHub Pages configuration
 
-Once the site is on the remote `main` branch, a repository admin or maintainer can [configure branch publishing](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
+The [official website](https://abhinav-anil-5670.github.io/Rewind/) is live. If the publishing source needs to be restored, a repository admin or maintainer can [configure branch publishing](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 
 1. Open the Rewind repository on GitHub and go to **Settings → Pages**.
 2. Under **Build and deployment**, set **Source** to **Deploy from a branch**.
 3. Select **main** and **/docs**, then **Save**.
 4. Wait for the Pages deployment to succeed in **Actions**. Check the published address in **Settings → Pages**. Visit [the expected site URL](https://abhinav-anil-5670.github.io/Rewind/) in a private window.
 5. Check the images, demo, theme links, latest APK and checksum. Verify that a missing path under `/Rewind/` shows the custom error page with a working home link. Confirm that [the social image](https://abhinav-anil-5670.github.io/Rewind/assets/branding/social-preview.png) and [sitemap](https://abhinav-anil-5670.github.io/Rewind/sitemap.xml) load.
-6. Only after verification, uncomment the **Official website** link in the root README and remove its activation note.
+6. Follow **Official Website** from the root README and verify it opens the deployed site.
 
 Keep `.nojekyll` in place. The canonical URL, social metadata, sitemap and error page assume the project path above. Only the domain root can supply a site-wide `robots.txt`. A push limited to `docs/**` and Markdown files is ignored by the Android release workflow. Changes to the root branding directory still trigger that workflow.
 
@@ -48,5 +48,5 @@ Keep `.nojekyll` in place. The canonical URL, social metadata, sitemap and error
 
 - The screenshots and walkthrough are the existing Android captures. The website uses the approved branding and a byte-for-byte copy of the resized social preview in `docs/assets/branding/`.
 - The browser demo uses one native audio element with no initial source. The [local catalog](assets/demo/library.js) includes six offline-rendered MP3s and an independent sample verse. The geometric album covers are original CSS gradients in `styles/demo.css`. The decorative record is CSS in `styles/main.css`. The demo never reads local files.
-- The website reads public GitHub repository and release information without credentials. It caches valid results in local storage for one hour. Downloads count published stable assets named `Rewind.apk` or `Rewind-vX.Y.Z.apk` across available release pages, once per asset ID. Updates and repeats count. Deleted releases, drafts, pre-releases, checksums and archives are excluded. Missing data or a failed page leaves the corresponding metric unavailable. Direct downloads work independently.
+- The website reads public GitHub repository and release information without credentials. The README downloads badge counts all release asset downloads, including checksums and previews. The website shows a narrower count of stable APK downloads. Neither count measures people or installations. It caches valid results in local storage for one hour. Downloads count published stable assets named `Rewind.apk` or `Rewind-vX.Y.Z.apk` across available release pages, once per asset ID. Updates and repeats count. Deleted releases, drafts, pre-releases, checksums and archives are excluded. Missing data or a failed page leaves the corresponding metric unavailable. Direct downloads work independently.
 - The project's MIT License does not replace third-party terms. Historical asset ownership and attribution questions and the iOS podspec licensing discrepancy remain open.
