@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/images/launcher.png" width="104" alt="Rewind’s silver click wheel and amber rewind symbol">
+  <img src="assets/branding/logo.svg" width="104" alt="Rewind’s cream R with two rewind arrows on charcoal">
 </p>
 
 <h1 align="center">Rewind</h1>

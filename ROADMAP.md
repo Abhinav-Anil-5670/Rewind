@@ -4,6 +4,10 @@
 
 The next theme is nostalgia. Feedback from people who use the player can change the order of work. There are no promised dates.
 
+## Preparing v1.2.1 — Brand Refresh
+
+A minimalist Rewind monogram brings the launcher and public [branding](assets/branding/README.md) together. The update includes Android adaptive and monochrome icons. The player interface stays the same.
+
 ## Completed
 
 | Stable release | What shipped |
