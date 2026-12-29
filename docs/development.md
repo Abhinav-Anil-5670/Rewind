@@ -94,6 +94,27 @@ The [playback engine](../src/audio/engine.js) owns the native playlist. Its chec
 
 The [lyrics service](../src/lyrics/service.js) checks a matching local cache, tries LRCLIB when enabled and connected, then falls back to embedded synchronized cues. Per-track timing adjustments are separate for each source. [Cue selection](../src/lyrics/timing.js) follows the playhead and reverses the offset when seeking.
 
+## Experimental Snake · Android test candidate
+
+Version 1.4.0 in this checkout is a development checkpoint for physical testing. The stable download remains v1.3.0. **Games → Snake** is the only game. Center starts, pauses or resumes play. Play/Pause still controls music. **Settings → Games** adjusts feedback separately from the wheel.
+
+The [game engine](../src/games/snake.js) and [round controller](../src/games/round.js) save six local records and one unfinished round in the existing SQLite state table (schema 8). Interrupted games return paused. The latest moves since the last checkpoint may be lost on abrupt termination.
+
+[GameSounds.kt](../modules/rewind-folder/android/src/main/java/app/rewind/folder/GameSounds.kt) synthesizes the four original effects for food, loss, records and victory as 22,050 Hz mono PCM pitch sweeps. Android SoundPool loads temporary WAVs, then the generator removes them. No sampled music, extra player, service, permission or third-party dependency is required. Game sound is unavailable on iOS and Expo Go.
+
+### Signed Android phone checklist
+
+Record the commit, phone, Android version and observed failures or awkward controls before starting another game. Keep personal screenshots and logs private.
+
+- [ ] **Before installing**, record folder access, library counts, playlists, favorites, listening history, settings and each widget's configuration. Keep a backup of the original music. Use the signed preview from the tested commit, never a local debug-signed build.
+- [ ] Run `shasum -a 256 -c Rewind.apk.sha256` beside the candidate on macOS. Compare `apksigner verify --print-certs` and `aapt dump badging` for the installed APK and candidate. Require matching certificates, `app.rewind.player`, version 1.4.0 and a higher version code (published v1.3.0 uses 9). To copy the installed base APK for comparison, locate it with `adb shell pm path app.rewind.player` and use `adb pull` with the returned base.apk path, omitting the `package:` prefix.
+- [ ] Install only as an **in-place update**. Stop on any mismatch or request to remove Rewind. Never uninstall, clear data or force a downgrade. Recheck the recorded state, nested folder scan, metadata, art, lyrics, Recently Played, Most Played, shuffle and repeat.
+- [ ] Try Silver, Midnight and Retro. Play Easy, Normal and Hard in Classic and Wrap. Check wall, self-hit, fruit, score and game-over behavior.
+- [ ] Turn clockwise and anticlockwise just below and above 40°. Expect one relative turn per contact. Lift between turns. Try rapid turns, Previous/Next, display swipes and wheel-only play with touch disabled.
+- [ ] Pause, resume, restart, exit and reopen. Check each high score and recover an unfinished game after closing Rewind. Background and lock the phone during play. Return paused without catch-up.
+- [ ] Play music throughout. Check audible effects, independent game volume, sound and haptic toggles, wheel feedback, Play/Pause and automatic track advancement. Test interruptions, wired headphones, Bluetooth, external media controls and sleep timer expiry.
+- [ ] Use Mini Player, Classic Now Playing, Pocket iPod and Recently Played during gameplay. Verify transport, shortcuts, saved themes and display options. Check responsiveness, battery consumption and heat during an extended session.
+
 ## Android widgets and release checks
 
 [Launcher setup](widgets.md) · [Changelog and phone acceptance](release-1.3.0.md) · [Licensing](../LICENSING.md)
