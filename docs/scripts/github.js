@@ -59,7 +59,15 @@
       }
     }
     document.getElementById(id).textContent = value.toLocaleString();
-    if (id === 'release') document.getElementById('version').textContent = value;
+    if (id === 'release') {
+      document.getElementById('version').textContent = value;
+      const [major, minor] = value.replace(/^v/, '').split('.').map(Number);
+      const available = major > 1 || (major === 1 && minor >= 3);
+      document.getElementById('widget-status').textContent = available
+        ? 'Android · Available since v1.3.0' : 'Android · Coming in v1.3.0';
+      document.getElementById('widget-availability').textContent = available
+        ? 'Included in the stable download.' : 'These widgets aren’t in the stable download yet.';
+    }
   }
 
   show('stars', async signal => (await request('', signal)).stargazers_count);

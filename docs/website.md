@@ -44,9 +44,13 @@ The [official website](https://abhinav-anil-5670.github.io/Rewind/) is live. If 
 
 Keep `.nojekyll` in place. The canonical URL, social metadata, sitemap and error page assume the project path above. Only the domain root can supply a site-wide `robots.txt`. A push limited to `docs/**` and Markdown files is ignored by the Android release workflow. Changes to the root branding directory still trigger that workflow.
 
+## Widget availability
+
+Six WebP crops show the Android emulator with synthetic tracks and sample artwork. The widget label uses the same validated latest stable version as the header. Before v1.3.0 it says Coming, from v1.3.0 it says Available, and without trusted data it gives the minimum version as a preview. No deployment switch is needed. Follow the [promotion checklist](release-1.3.0.md) for manual copy updates.
+
 ## Content and data
 
 - The screenshots and walkthrough are the existing Android captures. The website uses the approved branding and a byte-for-byte copy of the resized social preview in `docs/assets/branding/`.
 - The browser demo uses one native audio element with no initial source. The [local catalog](assets/demo/library.js) includes six offline-rendered MP3s and an independent sample verse. The geometric album covers are original CSS gradients in `styles/demo.css`. The decorative record is CSS in `styles/main.css`. The demo never reads local files.
 - The website reads public GitHub repository and release information without credentials. The README downloads badge counts all release asset downloads, including checksums and previews. The website shows a narrower count of stable APK downloads. Neither count measures people or installations. It caches valid results in local storage for one hour. Downloads count published stable assets named `Rewind.apk` or `Rewind-vX.Y.Z.apk` across available release pages, once per asset ID. Updates and repeats count. Deleted releases, drafts, pre-releases, checksums and archives are excluded. Missing data or a failed page leaves the corresponding metric unavailable. Direct downloads work independently.
-- The project's MIT License does not replace third-party terms. Historical asset ownership and attribution questions and the iOS podspec licensing discrepancy remain open.
+- The project's MIT License does not replace third-party terms. Historical asset ownership and attribution questions remain open. The current podspec uses MIT. See [licensing](../LICENSING.md).
