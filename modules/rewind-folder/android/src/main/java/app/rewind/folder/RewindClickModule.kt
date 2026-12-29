@@ -8,6 +8,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 
 // UI effects never request audio focus or register a MediaSession.
 class RewindClickModule : Module() {
+  private val games = GameSounds()
   private var pool: SoundPool? = null
   @Volatile private var sample = 0
 
@@ -38,6 +39,13 @@ class RewindClickModule : Module() {
       Unit
     }
     Function("dispose") { dispose() }
-    OnDestroy { dispose() }
+    AsyncFunction("prepareGame") {
+      games.prepare(requireNotNull(appContext.reactContext).cacheDir)
+    }
+    Function("gameEffect") { event: String, gain: Double -> games.play(event, gain) }
+    OnDestroy {
+      games.close()
+      dispose()
+    }
   }
 }

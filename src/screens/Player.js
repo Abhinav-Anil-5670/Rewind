@@ -1,3 +1,5 @@
+import { gameAudioAvailable } from '../games/feedback';
+import SnakeScreen from '../games/SnakeScreen';
 import { available } from '../library/files';
 import { selectRecent } from '../widgets/recent';
 import { listenForWidgetOpen, widgetRows, configureWidget } from '../widgets/bridge';
@@ -83,6 +85,9 @@ function Ready() {
   const intro = !settings.welcomed ? 'Welcome' : preparing ? 'Scanning' : setup ? 'Touch Setup' : null;
   const route = intro ? { ...stack[0], page: intro, title: setup ? 'Controls' : intro } : stack[stack.length - 1];
   const { page } = route;
+  const snake = page === 'Snake Board';
+  const gameControls = useRef(null);
+  const [steering, setSteering] = useState(false);
   useEffect(() => {
     if (intro || progress) return;
     let serial = 0;
@@ -129,8 +134,8 @@ function Ready() {
     return () => subscription.remove();
   }, [page]);
   const rows = useMemo(() => page === 'Widgets' ? widgets : menuRows({ page, id, listId, query, fromPlayer }, settings, catalog, transport,
-    session.lists, statsClock ? totals : undefined, scanLabel, { folder, job, history: { rows: historyRows } }),
-  [widgets, page, id, listId, query, fromPlayer, settings, catalog, transport, session.lists, statsClock, totals, scanLabel, folder, job, historyRows]);
+    session.lists, statsClock ? totals : undefined, scanLabel, { folder, job, snake: session.snake, gameAudioAvailable, history: { rows: historyRows } }),
+  [widgets, session.snake, page, id, listId, query, fromPlayer, settings, catalog, transport, session.lists, statsClock, totals, scanLabel, folder, job, historyRows]);
   const flow = page === 'Cover Flow' && albums.length > 0;
   const track = byId.get(playback.current);
   const lyrics = page === 'Lyrics' && !!track;
@@ -156,7 +161,9 @@ function Ready() {
   }, [screenKey, positions, current, rows, count, ids, history, route.selected]);
   const storedIndex = positions.get(route.selected) ?? -1;
   const index = storedIndex >= 0 ? storedIndex : Math.max(0, Math.min(count - 1, route.index));
-  const volumeMode = adjusting && rows[index]?.action === 'wheelVolume' && settings.wheelSound;
+  const gameSettings = page === 'Game Settings';
+  const volumeKey = gameSettings ? 'gameVolume' : 'wheelVolume';
+  const volumeMode = adjusting && rows[index]?.action === volumeKey && !rows[index].disabled;
   const finish = finishes[settings.theme];
   const retro = settings.theme === 'Retro';
   const { fontScale } = useWindowDimensions();
@@ -182,6 +189,7 @@ function Ready() {
   }, []);
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (gameControls.current) { gameControls.current.key('menu'); return true; }
       if (editorRef.current) { editorRef.current.back(); return true; }
       if (progress) { cancelImport(); return true; }
       if (lyricAction.current?.cancel()) return true;
@@ -238,6 +246,10 @@ function Ready() {
     if (row.track && !row.action) return pickSong(row, i);
     if (page !== 'Welcome') dispatch({ type: 'select', index: i, count, ids });
     switch (row.action) {
+      case 'back': return back();
+      case 'snakeOption':
+        configure({ [row.key]: row.title });
+        return back();
       case 'widget': return configureWidget(row.widgetId);
       case 'widgetHelp': return Alert.alert('Home screen widgets', row.help);
       case 'trackActions':
@@ -259,6 +271,9 @@ function Ready() {
         dispatch({ type: 'reset' });
         return configure({ welcomed: true });
       case 'theme': return configure({ theme: row.id });
+      case 'gameSounds':
+      case 'gameHaptics': return configure({ [row.action]: settings[row.action] === false });
+      case 'gameVolume': return setAdjusting(!volumeMode);
       case 'wheelVolume': return setAdjusting(settings.wheelSound && !volumeMode);
       case 'sound': return configure({ wheelSound: !settings.wheelSound });
       case 'haptics': return configure({ haptics: !settings.haptics });
@@ -275,6 +290,7 @@ function Ready() {
     }
   }
   function step(steps) {
+    if (snake) return gameControls.current?.step(steps);
     if (progress) return;
     if (editorRef.current || infoRef.current) {
       const moved = (editorRef.current ?? infoRef.current).turn(steps);
@@ -282,12 +298,12 @@ function Ready() {
       return;
     }
     if (volumeMode) {
-      const value = settings.wheelVolume ?? 100;
+      const value = settings[volumeKey] ?? (gameSettings ? 45 : 100);
       const changes = adjustmentSteps(value, steps, 5, 0, 100);
       if (changes) {
         const next = wheelLevel(value + steps * 5);
-        configure({ wheelVolume: next });
-        tick(changes, next);
+        configure({ [volumeKey]: next });
+        tick(changes, gameSettings ? undefined : next);
       }
       return;
     }
@@ -318,6 +334,10 @@ function Ready() {
   function keyPress(key) {
     // Only the wheel dispatches keys. Display taps share actions, never this sound.
     playClick?.(1);
+    if (snake) {
+      if (key === 'play') return engine.toggle();
+      return gameControls.current?.key(key);
+    }
     if (editorRef.current) {
       if (key === 'select') return editorRef.current.select();
       if (key === 'menu' || key === 'home') return editorRef.current.back();
@@ -416,7 +436,7 @@ function Ready() {
         <Text style={[styles.welcome, { color }]}>{folderHelp} Originals stay untouched.</Text>
       </ScrollView>}
       {!!count && <View style={styles.body}>
-        <MenuList adjusting={volumeMode} setVolume={(value, persist) => configure({ wheelVolume: value }, persist)}
+        <MenuList adjusting={volumeMode} setVolume={(value, persist) => configure({ [volumeKey]: value }, persist)}
           menuRef={menu} viewport={route.viewport} reveal={route.reveal} rows={rows} index={index} activate={activate} onOptions={options} current={playback.current} playing={playback.playing}
           finish={finish} reduced={reduced} compact={isHome} retro={retro} />
         {isHome && featured && width >= 250 * fontScale && height >= 175 * fontScale &&
@@ -427,6 +447,9 @@ function Ready() {
   }
 
   function display(width, height) {
+    if (snake) return <SnakeScreen store={session.snake} settings={settings} resume={id === 'resume'}
+      controls={gameControls} onSteering={setSteering} tick={tick} exit={() => back()}
+      {...{ width, height, finish, reduced, touchscreen }} />;
     if (actions.editor && !touchscreen) return <LibraryEditor {...actions} finish={finish} wheelRef={editorRef} reduced={reduced} />;
     const slide = backward ? FadeInLeft : FadeInRight;
     const status = playback.error ? '!' : playback.loading ? '…' : playback.playing ? '▶' : 'Ⅱ';
@@ -457,8 +480,8 @@ function Ready() {
   return <>
     {actions.editor && touchscreen && <LibraryEditor {...actions} finish={finish} />}
     <DeviceShell touchscreen={touchscreen} finish={finish} renderScreen={display}
-      renderWheel={diameter => <ClickWheel diameter={diameter} finish={finish} onStep={step} onKey={keyPress}
-        centerLabel={actions.editor ? 'Select editor item' : volumeMode ? 'Finish wheel volume' : lyrics ? 'Lyrics timing or retry' : progress ? 'Stop import' : now ? (seekMode ? 'Switch to volume' : 'Switch to seek') :
+      renderWheel={diameter => <ClickWheel diameter={diameter} finish={finish} steering={snake && steering} onStep={step} onKey={keyPress}
+        centerLabel={snake ? (steering ? 'Pause Snake' : 'Start or select') : actions.editor ? 'Select editor item' : volumeMode ? (gameSettings ? 'Finish game volume' : 'Finish wheel volume') : lyrics ? 'Lyrics timing or retry' : progress ? 'Stop import' : now ? (seekMode ? 'Switch to volume' : 'Switch to seek') :
           info ? 'Done' : flow ? 'Open album' : undefined}
         canSelect={!progress?.picking} holdLabel={now ? 'Playback Options' : lyrics ? 'Browse lyrics' : undefined}
         canHold={!actions.editor && (now || lyrics || !!rows[index]?.track)} hasQueue={!!track && !progress} />} />

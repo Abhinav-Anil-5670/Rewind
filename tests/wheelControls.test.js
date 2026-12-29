@@ -5,6 +5,10 @@ import { useLibrary } from '../src/store/useLibrary';
 import { buildCatalog } from '../src/library/catalog';
 import App from '../App';
 
+jest.mock('../src/games/feedback', () => ({
+  ...jest.requireActual('../src/games/feedback'), gameAudioAvailable: true,
+}));
+
 let mockSlider;
 let mockWheelPan;
 jest.mock('react-native-gesture-handler', () => {
@@ -309,7 +313,8 @@ test('wheel-only history clearing requires a separate confirmation and Cancel is
   const clear = jest.fn(async () => {});
   Object.assign(engine, { history: { clear } });
   await render(<App />);
-  await rotate(5);
+  await rotate(6);
+  expect(screen.getByRole('button', { name: 'Settings', selected: true })).toBeOnTheScreen();
   await select();
   await rotate(8);
   await select();
@@ -340,4 +345,84 @@ test('history lists start empty and MENU returns to Music', async () => {
   expect(await screen.findByText('No most played songs yet')).toBeOnTheScreen();
   await key('Menu');
   expect(screen.getByText('Music')).toBeOnTheScreen();
+});
+
+test('wheel-only Snake isolates steering, preserves the queue and pauses on interruptions', async () => {
+  const { AppState } = require('react-native');
+  const { snakeStore } = require('../src/games/snake');
+  const db = { save: jest.fn(async () => {}) };
+  const { engine, update } = setup({ touchscreen: false, gameSounds: false, gameHaptics: false }, db);
+  const state = AppState.currentState;
+  AppState.currentState = 'active';
+  const listen = jest.spyOn(AppState, 'addEventListener');
+  const queue = engine.getState().order;
+  const store = snakeStore(db);
+  const session = useLibrary.getMockImplementation();
+  useLibrary.mockImplementation(function useGameLibrary() {
+    const library = session();
+    library.session.snake = store;
+    return library;
+  });
+  try {
+    await render(<App />);
+    await rotate(5);
+    await select();
+    await select();
+    expect(screen.queryByText('Resume Game')).toBeNull();
+    await select();
+    expect(screen.getByTestId('display-glass').props.pointerEvents).toBe('none');
+    expect(screen.getByText('Press center to start')).toBeOnTheScreen();
+    const center = () => key('Start or select');
+    await center();
+    expect(mockWheel.steering).toBe(true);
+    await rotate(3);
+    await key('Turn left');
+    await key('Turn right');
+    await key('Play or pause');
+    await update({ current: 'A' });
+    expect(screen.getByTestId('snake-board')).toBeOnTheScreen();
+    expect(engine.toggle).toHaveBeenCalledTimes(1);
+    expect(engine.skip).not.toHaveBeenCalled();
+    expect(engine.select).not.toHaveBeenCalled();
+    expect(engine.getState().order).toBe(queue);
+    const event = listen.mock.calls.filter(([type]) => type === 'change').at(-1)[1];
+    await act(async () => event('background'));
+    await act(async () => event('active'));
+    expect(screen.getByText('Paused')).toBeOnTheScreen();
+    expect(store.session.phase).toBe('paused');
+    await center();
+    await key('Menu');
+    await rotate(1);
+    await center();
+    expect(screen.getByText('Restart game?')).toBeOnTheScreen();
+    await center();
+    await rotate(3);
+    await center();
+    expect(screen.getByText('Resume Game')).toBeOnTheScreen();
+    await select();
+    expect(screen.getByText('Replace saved game?')).toBeOnTheScreen();
+    await center();
+    await rotate(1);
+    await select();
+    expect(screen.getByText('Paused')).toBeOnTheScreen();
+  } finally { listen.mockRestore(); AppState.currentState = state; }
+});
+
+test('game settings change independently from wheel click and music levels', async () => {
+  const { engine } = setup();
+  await render(<App />);
+  await tap('Settings');
+  await rotate(12);
+  await select();
+  await tap('Game Haptics');
+  await rotate(-1);
+  await select();
+  await rotate(3);
+  expect(screen.getByRole('adjustable', { name: 'Game Sound Volume', value: { now: 60 } })).toBeOnTheScreen();
+  await key('Menu');
+  await tap('Game Sounds');
+  expect(screen.getByRole('adjustable', { name: 'Game Sound Volume', disabled: true })).toBeOnTheScreen();
+  await key('Menu');
+  expect(screen.getByRole('adjustable', { name: 'Wheel sound volume', value: { now: 100 } })).toBeOnTheScreen();
+  expect(engine.toggle).not.toHaveBeenCalled();
 });

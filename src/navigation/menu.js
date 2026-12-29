@@ -1,3 +1,4 @@
+import { snakeRows } from '../games/menus';
 import { sleepMinutes } from '../audio/sleep';
 import { albumKey } from '../library/catalog';
 import { repeatLabels } from '../audio/queue';
@@ -76,8 +77,14 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
     case 'Home': return [
       ...pages(['Music', 'Cover Flow', 'Playlists', 'Now Playing']),
       tracks.length ? { id: 'shuffle', title: 'Shuffle Songs', action: 'shuffleAll' } : folder ? sync : choose,
-      link('Settings'),
+      link('Games'), link('Settings'),
     ];
+    case 'Games': return [link('Snake')];
+    case 'Snake':
+    case 'Difficulty':
+    case 'Game Mode':
+    case 'High Scores':
+    case 'How to Play': return snakeRows(route.page, settings, music.snake, link);
     case 'Music': return [...pages(['Artists', 'Albums']), link('Songs', null, 'All Songs'),
       ...pages(['Recently Added', 'Recently Played', 'Most Played', 'Search']), folder ? sync : choose, importRow,
       ...(tracks.length < catalog.tracks.length ? [link('Unavailable')] : [])];
@@ -172,7 +179,13 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
       { ...action('wheelVolume', 'Wheel sound volume'), value: settings.wheelVolume ?? 100, disabled: !settings.wheelSound },
       link('Listening Stats'), link('Listening History'), link('Storage'), importRow,
       { ...action('rescan', scanProgress ? 'Stop Rescan' : 'Rescan Metadata'), detail: scanProgress },
-      link('Widgets'), link('About'), link('Third-party notices'), action('reset', 'Reset Rewind…'),
+      link('Game Settings', null, 'Games'), link('Widgets'), link('About'), link('Third-party notices'), action('reset', 'Reset Rewind…'),
+    ];
+    case 'Game Settings': return [
+      { ...action('gameSounds', 'Game Sounds'), disabled: music.gameAudioAvailable === false,
+        detail: music.gameAudioAvailable === false ? 'Unavailable' : settings.gameSounds === false ? 'Off' : 'On' },
+      { ...action('gameVolume', 'Game Sound Volume'), value: settings.gameVolume ?? 45, disabled: music.gameAudioAvailable === false || settings.gameSounds === false },
+      { ...action('gameHaptics', 'Game Haptics'), detail: settings.gameHaptics === false ? 'Off' : 'On' },
     ];
     case 'Third-party notices':
       return Object.keys(require('../legal/THIRD_PARTY_NOTICES')).map(name => link('Notice', name, name));

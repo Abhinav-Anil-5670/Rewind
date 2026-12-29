@@ -17,14 +17,14 @@ function Transport({ kind, ink }) {
   </View>;
 }
 
-export default function ClickWheel({ diameter, finish, onStep, onKey, canSelect, hasQueue, canHold, holdLabel = 'Track options', centerLabel = 'Select highlighted item' }) {
+export default function ClickWheel({ diameter, finish, steering, onStep, onKey, canSelect, hasQueue, canHold, holdLabel = 'Track options', centerLabel = 'Select highlighted item' }) {
   const session = useRef(null);
   const timer = useRef(null);
   const [pressed, setPressed] = useState(null);
   useEffect(() => () => {
     clearTimeout(timer.current);
     session.current = null;
-  }, [diameter]);
+  }, [diameter, steering]);
   function clear() {
     clearTimeout(timer.current);
     session.current = null;
@@ -55,7 +55,7 @@ export default function ClickWheel({ diameter, finish, onStep, onKey, canSelect,
       if (!touch) return;
       if (event.numberOfTouches !== 1 || !event.changedTouches.length) return clear();
       const { x, y } = event.changedTouches[0];
-      const steps = moveWheel(touch, x, y);
+      const steps = moveWheel(touch, x, y, steering);
       if (touch.dragged) {
         clearTimeout(timer.current);
         setPressed(null);
@@ -86,8 +86,8 @@ export default function ClickWheel({ diameter, finish, onStep, onKey, canSelect,
           const [x, y] = [[0.5, 0.16], [0.15, 0.5], [0.85, 0.5], [0.5, 0.84]][index];
           const width = key === 'menu' ? 64 : 44;
           return <View key={key} accessible accessibilityRole="button"
-            accessibilityLabel={{ menu: 'Menu', previous: 'Previous track', next: 'Next track', play: 'Play or pause' }[key]}
-            accessibilityState={{ disabled: key !== 'menu' && !hasQueue }}
+            accessibilityLabel={{ menu: 'Menu', previous: steering ? 'Turn left' : 'Previous track', next: steering ? 'Turn right' : 'Next track', play: 'Play or pause' }[key]}
+            accessibilityState={{ disabled: key !== 'menu' && !hasQueue && (!steering || key === 'play') }}
             accessibilityActions={key === 'menu' ? [{ name: 'activate' }, { name: 'longpress', label: 'Home' }] : [{ name: 'activate' }]}
             onAccessibilityAction={({ nativeEvent }) => onKey(nativeEvent.actionName === 'longpress' ? 'home' : key)}
             style={[styles.mark, { width, left: pos(x, width), top: pos(y, 44), opacity: pressed === key ? 0.55 : 1 }]}>

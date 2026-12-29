@@ -1,5 +1,6 @@
 export const finishes = {
   Silver: {
+    lcd: { paper: '#cad8c5', ink: '#183b31', body: '#365949', grid: '#b4c6b2', fruit: '#813422' },
     timingInk: '#20589b', timingTint: '#d9e6f2',
     shell: ['#9a9fa1', '#e6e8e7', '#c9cece', '#f2f2ed', '#acb2b4'],
     edge: '#8a9092', etch: '#565e61', rim: ['#7b8082', '#a9afb0', '#ffffff'],
@@ -10,6 +11,7 @@ export const finishes = {
     gallery: ['#353d40', '#171d21'], galleryInk: '#f4f2e8',
   },
   Midnight: {
+    lcd: { paper: '#112520', ink: '#acf5cc', body: '#77cda7', grid: '#203a32', fruit: '#ffb06e' },
     timingInk: '#b2dafa', timingTint: '#324655',
     shell: ['#171a1e', '#454b52', '#2d3239', '#393f45', '#171b20'],
     edge: '#15191c', etch: '#b6bdc0', rim: ['#101217', '#31383c', '#687078'],
@@ -20,6 +22,7 @@ export const finishes = {
     gallery: ['#303942', '#15191e'], galleryInk: '#f1f4f5',
   },
   Retro: {
+    lcd: { paper: '#cdd091', ink: '#30391b', body: '#465128', grid: '#bcc181', fruit: '#30391b' },
     timingInk: '#294429', timingTint: '#a2b786',
     shell: ['#9b9c89', '#dedfca', '#c3c3ae', '#e4e2ce', '#a6a697'],
     edge: '#838574', etch: '#555b4c', rim: ['#7d806c', '#adad96', '#f6f3dd'],

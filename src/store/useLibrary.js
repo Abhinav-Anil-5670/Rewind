@@ -1,3 +1,5 @@
+import { snakeOptions, snakeStore } from '../games/snake';
+import { gamePreferences } from '../games/preferences';
 import { connectWidgets } from '../widgets/bridge';
 import { wheelLevel } from '../audio/clicks';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -55,6 +57,7 @@ export function useLibrary() {
       const hasFolder = !saved?.welcomed && !!(await db.read('musicFolder'));
       const catalog = buildCatalog(tracks);
       const settings = {
+        ...gamePreferences(saved), ...snakeOptions(saved),
         touchscreen: saved?.touchscreen !== false,
         touchSetup: saved?.touchSetup === true || (hasFolder && !tracks.length && !saved),
         wheelVolume: wheelLevel(saved?.wheelVolume),
@@ -62,6 +65,7 @@ export function useLibrary() {
         theme: Object.hasOwn(finishes, saved?.theme) ? saved.theme : 'Silver',
         haptics: saved?.haptics !== false, welcomed: saved?.welcomed === true || !!tracks.length || hasFolder,
       };
+      const snake = snakeStore(db, await db.read('snake'), message);
       const snapshot = await db.read('playback');
       if (!active) return;
       engine = new Playback(db, catalog, snapshot, message);
@@ -70,7 +74,7 @@ export function useLibrary() {
       if (AppState.currentState && AppState.currentState !== 'active') engine.setForeground(false);
       subscription = AppState.addEventListener('change', state => engine.setForeground(state === 'active'));
       widgets.current = connectWidgets(engine, settings.theme);
-      setSession({ db, catalog, engine, settings, lists });
+      setSession({ db, catalog, engine, settings, lists, snake });
       if (missing) message(`${missing} missing local file(s). Records kept. Rescan the folder or import the originals again.`);
       else if (unclaimed) message('Unindexed audio copies were kept. Import the originals to reconnect them.');
       else if (cleanupFailed) message('Some unused files could not be removed. Rewind will retry next launch.');
@@ -231,7 +235,8 @@ export function useLibrary() {
         replaceCatalog([]);
         engine.load(restoreQueue(null, new Map()), false);
         setSession(previous => ({ ...previous, lists: [{ id: 1, name: 'Favorites', ids: [] }],
-          settings: { theme: 'Silver', haptics: true, welcomed: false, touchscreen: true, touchSetup: false, wheelSound: true, wheelVolume: 100 } }));
+          snake: snakeStore(db, null, message),
+          settings: { ...gamePreferences(), ...snakeOptions(), theme: 'Silver', haptics: true, welcomed: false, touchscreen: true, touchSetup: false, wheelSound: true, wheelVolume: 100 } }));
         let failed = false;
         for (const track of catalog.tracks) {
           try { await cleanFiles(track, db); } catch { failed = true; }
