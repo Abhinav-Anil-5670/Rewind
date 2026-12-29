@@ -57,6 +57,25 @@ Look for `Rewind.apk: OK` or compare the Windows hash with the first value in th
 
 </details>
 
+## Android Home-Screen Widgets
+
+**Coming in v1.3.0 — Beyond the Wheel.** These Android-only widgets are awaiting phone testing. The download above still follows the latest stable release.
+
+<p align="center">
+  <img src="docs/screenshots/widget-pocket.webp" width="210" alt="Pocket iPod with a Retro wheel">
+  <img src="docs/screenshots/widget-themes.webp" width="210" alt="Two Mini Players and Recently Played in three independent themes">
+  <img src="docs/screenshots/widget-editor.webp" width="133" alt="Native Pocket iPod configuration">
+</p>
+
+| Widget | On your home screen |
+| --- | --- |
+| Mini Player · 2×2 | Pause or skip a song beside its artwork. |
+| [Classic Now Playing](docs/screenshots/widget-classic.webp) · 4×2 | See the cover, elapsed time and playback controls. |
+| Pocket iPod · 4×4 | Tap the wheel to control playback or open the main menu. |
+| Recently Played · 4×2 | Pick from up to four tracks. Choosing another track opens Rewind to play it. |
+
+Long-press the Android home screen, choose **Widgets → Rewind** and drag a widget into place. Choose **Follow app** or set Silver, Midnight or Retro independently. Use **Settings → Widgets** to change artwork, album or timing options where supported. [Setup and troubleshooting](docs/widgets.md)
+
 ## Find your next song
 
 Rewind scans nested folders and picks up additions on a rescan. It groups albums by artist and title and recognizes byte-identical copies. Rewind reads MP3 and FLAC tags and artwork, plus embedded M4A covers. The scanner also recognizes AAC and WAV. Playback support depends on the device’s decoder.
@@ -112,13 +131,13 @@ In **Settings → Listening History**, clear recent tracks, reset counts or clea
 
 </details>
 
-The screenshots and demo come from the [v1.2.0 Android release](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.2.0) running on an emulator with fictional tracks, original artwork and sample lyrics.
+The widget images are Android emulator captures of the v1.3.0 candidate. The other screenshots and demo come from the [v1.2.0 Android release](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.2.0) running on an emulator with fictional tracks, original artwork and sample lyrics.
 
 ## Privacy and device support
 
 Your library, preferences and listening history stay on your device. Rewind doesn’t require cloud storage. Cached and embedded synchronized lyrics work offline. When you open Lyrics while online, Rewind can look up an uncached song before checking embedded lyrics. It sends the title, artist, album and rounded duration to [LRCLIB](https://lrclib.net/docs). A missing title tag can expose a filename-derived title. Audio and artwork stay local.
 
-**Android permissions.** Choose the files or folder Rewind can access through the system picker. The v1.2.1 APK requests neither microphone access nor broad storage access. It declares permissions for network connectivity, audio settings, vibration, wake locks and foreground media playback. It also declares permission to appear over other apps. You don’t need to grant overlay access to use Rewind.
+**Android permissions.** Choose the files or folder Rewind can access through the system picker. The v1.2.1 APK requests neither microphone access nor broad storage access. It declares permissions for network connectivity, audio settings, vibration, wake locks and foreground media playback. It also declares permission to appear over other apps. You don’t need to grant overlay access to use Rewind. The v1.3.0 candidate removes that declaration.
 
 Android is the primary tested platform. Wheel clicks depend on system sound settings and the manufacturer. Sparse playback updates or background suspension can cause undercounting or delay timer expiry. Background and locked-screen sleep timers still need testing on a wider range of devices. Physical iOS support remains unverified.
 
@@ -138,4 +157,4 @@ Rewind is an independent project inspired by classic portable music players. It 
 
 ## License
 
-Rewind’s software is released under the [MIT License](LICENSE). Third-party dependencies and assets retain their own licenses and attribution requirements. See the [browser demo asset notes](docs/assets/demo/README.md) for recording and artwork details.
+Rewind’s software is released under the [MIT License](LICENSE). Third-party dependencies and assets retain their own licenses and attribution requirements. See the [Android distribution record](LICENSING.md) and [browser demo asset notes](docs/assets/demo/README.md) for recording and artwork details.
