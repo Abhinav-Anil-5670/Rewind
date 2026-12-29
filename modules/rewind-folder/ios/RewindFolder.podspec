@@ -4,7 +4,7 @@ Pod::Spec.new do |s|
   s.summary = 'Security-scoped read access to the selected Rewind music folder'
   s.author = 'Rewind'
   s.homepage = 'https://docs.expo.dev/modules/overview/'
-  s.license = { :type => 'Proprietary' }
+  s.license = { :type => 'MIT' }
   s.platform = :ios, '16.4'
   s.source = { :path => '.' }
   s.static_framework = true

@@ -93,3 +93,6 @@ reports/
 # Non-runtime branding and private reference artwork
 /assets/branding/
 /rewind-logo-reference.*
+
+# Local attribution and material generators
+/tools

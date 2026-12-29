@@ -7,4 +7,6 @@ The [master vector](logo.svg) recreates the project owner’s approved reference
 - **App icons** — The opaque [launcher](../images/launcher.png) is the shared app icon. Android layers the [adaptive foreground](../images/adaptive-foreground.png) over charcoal and uses the [monochrome mask](../images/adaptive-monochrome.png) for themed icons.
 - **Web and sharing** — The [favicon](favicon.svg) enlarges the mark for small sizes. The [social preview](social-preview.png) is the owner-approved promotional image for GitHub.
 
+The owner created the approved logo specifically for Rewind using ChatGPT image generation and authorized distribution with Rewind. This records permission to use the branding with the project. It grants no separate rights to promotional art, screenshots or music.
+
 The project’s [MIT License](../../LICENSE) leaves third-party licenses and attribution requirements in place.
