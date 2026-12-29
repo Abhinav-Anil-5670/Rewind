@@ -82,6 +82,12 @@ jobs:
           grep -Fq "versionName='$(jq -r .expo.version app.json)'" "$RUNNER_TEMP/badging"
           sha256sum Rewind.apk > Rewind.apk.sha256
 
+      - name: Prepare matching third-party notices
+        run: |
+          node tools/export-attributions.cjs
+          version=$(jq -r .expo.version app.json)
+          cp ".expo/attributions/Rewind-v$version-NOTICES.txt" Rewind-NOTICES.txt
+
       - id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -89,6 +95,7 @@ jobs:
           path: |
             Rewind.apk
             Rewind.apk.sha256
+            Rewind-NOTICES.txt
           if-no-files-found: error
           retention-days: 1
           compression-level: 0
@@ -110,7 +117,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="android-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:7}"
-          gh release create "$tag" Rewind.apk Rewind.apk.sha256 \
+          gh release create "$tag" Rewind.apk Rewind.apk.sha256 Rewind-NOTICES.txt \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Rewind Android preview · ${GITHUB_SHA:0:7}" \
             --prerelease --latest=false --generate-notes \
