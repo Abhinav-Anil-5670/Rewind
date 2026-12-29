@@ -232,3 +232,20 @@ test('Music touch navigation opens Recently Added directly after All Songs', asy
   expect(heading('Recently Added')).toBeOnTheScreen();
   expect(button('Track A')).toBeOnTheScreen();
 });
+
+test('Settings renders bundled licensing text and returns to the offline notices list', async () => {
+  setup();
+  await render(<App />);
+  await tap('Settings');
+  const list = screen.getByTestId('menu-list');
+  const layout = { width: 320, height: 220 };
+  await fireEvent(list, 'layout', { nativeEvent: { layout } });
+  await fireEvent(list, 'contentSizeChange', 320, 704);
+  await fireEvent.scroll(list, { nativeEvent: { contentOffset: { x: 0, y: 484 },
+    contentSize: { width: 320, height: 704 }, layoutMeasurement: layout } });
+  await fireEvent.press(await screen.findByRole('button', { name: 'Third-party notices' }));
+  await tap('Android native libraries');
+  expect(screen.getByText(/Independent JPEG Group/)).toBeOnTheScreen();
+  await fireEvent.press(screen.getByText('Done'));
+  expect(heading('Third-party notices')).toBeOnTheScreen();
+});

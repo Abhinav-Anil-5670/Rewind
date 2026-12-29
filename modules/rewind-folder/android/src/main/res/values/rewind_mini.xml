@@ -1,0 +1,15 @@
+<resources>
+    <string name="rewind_mini_name">Rewind Mini Player</string>
+    <string name="rewind_mini_description">Album art and playback controls for your local music.</string>
+    <string name="rewind_open">Open Rewind</string>
+    <string name="rewind_title">Rewind</string>
+    <style name="RewindMiniKey">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:scaleType">center</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+</resources>

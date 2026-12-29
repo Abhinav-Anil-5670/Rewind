@@ -8,7 +8,7 @@ function bytes(size) {
   return (size / 1024 ** 2).toFixed(1) + ' MB';
 }
 
-export function LibraryInfo({ storage, catalog, finish, done, actionRef, reduced }) {
+export function LibraryInfo({ notice, storage, catalog, finish, done, actionRef, reduced }) {
   const scroll = useRef(null);
   const offset = useRef(0);
   const size = useRef(0);
@@ -34,13 +34,13 @@ export function LibraryInfo({ storage, catalog, finish, done, actionRef, reduced
       onContentSizeChange={(_, h) => { size.current = h; }}
       onScroll={e => { offset.current = e.nativeEvent.contentOffset.y; }}
       contentContainerStyle={styles.info}>
-    {rows.map(([name, value]) => <View key={name} style={styles.line}>
+    {notice ? <Text selectable style={{ color: finish.ink }}>{notice}</Text> : <>{rows.map(([name, value]) => <View key={name} style={styles.line}>
       <Text style={{ color: finish.ink, fontWeight: '600' }}>{name}</Text>
       <Text style={{ color: finish.ink }}>{value}</Text>
     </View>)}
     <Text style={{ color: finish.muted }}>{storage
       ? 'Hold a song and choose Delete from Library to free space. Originals stay in place.'
-      : 'Local music, stored on this device. Turn the wheel to browse. Hold center on a song for options.'}</Text>
+      : 'Local music, stored on this device. Turn the wheel to browse. Hold center on a song for options.'}</Text></>}
     <Pressable accessibilityRole="button" onPress={done} style={styles.done}>
       <Text style={{ color: finish.ink, fontWeight: '700' }}>Done</Text>
     </Pressable>

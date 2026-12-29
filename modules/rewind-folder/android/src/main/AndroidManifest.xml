@@ -1,1 +1,25 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" />
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <activity android:name="app.rewind.widgets.WidgetSettingsActivity" android:exported="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar" android:label="Rewind Widgets">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+    </activity>
+    <receiver android:name="app.rewind.widgets.MiniPlayerProvider" android:exported="false" android:label="@string/rewind_mini_name">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/rewind_mini" />
+    </receiver>
+    <receiver android:name="app.rewind.widgets.RecentPlayerProvider" android:exported="false" android:label="@string/rewind_recent_name">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/rewind_recent" />
+    </receiver>
+    <receiver android:name="app.rewind.widgets.PocketPlayerProvider" android:exported="false" android:label="@string/rewind_pocket_name">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/rewind_pocket" />
+    </receiver>
+    <receiver android:name="app.rewind.widgets.ClassicPlayerProvider" android:exported="false" android:label="@string/rewind_classic_name">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/rewind_classic" />
+    </receiver>
+    <receiver android:name="app.rewind.widgets.WidgetCommandReceiver" android:exported="false" />
+  </application>
+</manifest>

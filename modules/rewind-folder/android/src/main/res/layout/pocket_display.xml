@@ -1,0 +1,42 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/mini_display" style="@style/PocketRow"
+    android:orientation="vertical" android:background="@drawable/pocket_silver_bezel"
+    android:padding="5dp" android:focusable="true">
+    <LinearLayout android:id="@+id/pocket_header" android:orientation="horizontal"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:background="@drawable/pocket_silver_header" android:paddingHorizontal="8dp"
+        android:paddingVertical="2dp">
+        <TextView android:id="@+id/classic_label" style="@style/PocketLine"
+            android:layout_width="0dp" android:layout_weight="1" android:textStyle="bold"
+            android:textColor="#172229" android:text="@string/rewind_classic_label" />
+        <TextView android:id="@+id/pocket_status" style="@style/PocketLine"
+            android:layout_width="wrap_content" android:importantForAccessibility="no" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/pocket_body" style="@style/PocketRow"
+        android:orientation="horizontal" android:layout_marginHorizontal="7dp" android:paddingVertical="3dp">
+        <ImageView android:id="@+id/mini_art" android:layout_width="0dp"
+            android:layout_height="match_parent" android:layout_weight="1"
+            android:scaleType="fitCenter" android:src="@drawable/rewind_record"
+            android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_marginStart="8dp" android:layout_weight="2"
+            android:orientation="vertical" android:gravity="center_vertical">
+            <TextView android:id="@+id/mini_title" style="@style/PocketLine"
+                android:textSize="14dp" android:textStyle="bold" android:textColor="#172229"
+                android:text="@string/rewind_title" />
+            <TextView android:id="@+id/mini_artist" style="@style/PocketLine"
+                android:text="@string/rewind_open" />
+            <TextView android:id="@+id/pocket_album" style="@style/PocketLine" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+    <ImageView android:id="@+id/classic_progress" android:layout_width="match_parent"
+        android:layout_height="4dp" android:layout_marginHorizontal="8dp" android:scaleType="fitXY"
+        android:importantForAccessibility="no" android:src="#40495965" />
+    <LinearLayout android:id="@+id/time_strip" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:paddingHorizontal="8dp" android:paddingVertical="2dp">
+        <Chronometer android:id="@+id/classic_elapsed" style="@style/RewindClock" android:visibility="gone" />
+        <TextView android:id="@+id/classic_fixed" style="@style/RewindClock" />
+        <TextView android:id="@+id/classic_total" style="@style/RewindClock"
+            android:layout_weight="1" android:gravity="end" />
+    </LinearLayout>
+</LinearLayout>

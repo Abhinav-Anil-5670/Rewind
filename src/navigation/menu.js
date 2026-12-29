@@ -172,8 +172,10 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
       { ...action('wheelVolume', 'Wheel sound volume'), value: settings.wheelVolume ?? 100, disabled: !settings.wheelSound },
       link('Listening Stats'), link('Listening History'), link('Storage'), importRow,
       { ...action('rescan', scanProgress ? 'Stop Rescan' : 'Rescan Metadata'), detail: scanProgress },
-      link('About'), action('reset', 'Reset Rewind…'),
+      link('Widgets'), link('About'), link('Third-party notices'), action('reset', 'Reset Rewind…'),
     ];
+    case 'Third-party notices':
+      return Object.keys(require('../legal/THIRD_PARTY_NOTICES')).map(name => link('Notice', name, name));
     case 'Appearance': return Object.keys(finishes).map(name => ({
       id: name, title: name, action: 'theme', checked: name === settings.theme,
     }));

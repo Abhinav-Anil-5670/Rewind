@@ -1,0 +1,10 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="300dp" android:minHeight="132dp"
+    android:minResizeWidth="180dp" android:minResizeHeight="124dp"
+    android:maxResizeWidth="960dp" android:maxResizeHeight="480dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:initialLayout="@layout/rewind_recent" android:previewLayout="@layout/rewind_recent"
+    android:description="@string/rewind_recent_description"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:configure="app.rewind.widgets.WidgetSettingsActivity" android:widgetFeatures="reconfigurable"
+    android:updatePeriodMillis="0" />

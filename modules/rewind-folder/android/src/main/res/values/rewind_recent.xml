@@ -1,0 +1,7 @@
+<resources>
+    <string name="rewind_recent_name">Rewind Recently Played</string>
+    <string name="rewind_recent_description">Return to your recent songs.</string>
+    <string name="recent_heading">Recently Played</string>
+    <string name="recent_more">See All ›</string>
+    <string name="recent_empty">Your recently played songs will appear here.\nOpen Rewind</string>
+</resources>

@@ -1,0 +1,11 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background" android:orientation="vertical"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:gravity="center_horizontal" android:layoutDirection="ltr"
+    android:background="@drawable/pocket_silver" android:paddingHorizontal="14dp">
+    <TextView android:id="@+id/pocket_brand" style="@style/PocketLine"
+        android:text="@string/pocket_brand" android:gravity="center" android:layout_height="19dp"
+        android:textSize="9dp" android:letterSpacing="0.34" android:textStyle="bold" />
+    <include layout="@layout/pocket_display" />
+    <include layout="@layout/pocket_wheel" />
+</LinearLayout>

@@ -1,5 +1,8 @@
+import { available } from '../library/files';
+import { selectRecent } from '../widgets/recent';
+import { listenForWidgetOpen, widgetRows, configureWidget } from '../widgets/bridge';
 import { Component, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
-import { Keyboard, BackHandler, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { AppState, Alert, Keyboard, BackHandler, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import Animated, { FadeInLeft, FadeInRight, useReducedMotion } from 'react-native-reanimated';
@@ -80,10 +83,30 @@ function Ready() {
   const intro = !settings.welcomed ? 'Welcome' : preparing ? 'Scanning' : setup ? 'Touch Setup' : null;
   const route = intro ? { ...stack[0], page: intro, title: setup ? 'Controls' : intro } : stack[stack.length - 1];
   const { page } = route;
+  useEffect(() => {
+    if (intro || progress) return;
+    let serial = 0;
+    const close = listenForWidgetOpen(async (destination, trackId) => {
+      const ticket = ++serial;
+      if (destination === 'CARD') {
+        const ok = await selectRecent(engine, trackId, () => ticket === serial && available(engine.catalog.byId.get(trackId))).catch(() => false);
+        if (ticket !== serial) return;
+        destination = ok ? 'NOW_PLAYING' : 'RECENT';
+      }
+      Keyboard.dismiss();
+      setSeekMode(false);
+      setAdjusting(false);
+      setBackward(false);
+      dispatch({ type: 'home' });
+      if (destination === 'RECENT') dispatch({ type: 'open', frame: frame('Recently Played'), index: 0 });
+      if (destination === 'NOW_PLAYING') dispatch({ type: 'open', frame: frame('Now Playing'), index: 3 });
+    });
+    return () => { serial++; close?.(); };
+  }, [intro, progress, engine]);
   const history = useHistory(page, session.db, catalog, playback.historyRevision);
   const historyRows = history?.rows;
   const stats = page === 'Listening Stats';
-  const info = page === 'Storage' || page === 'About';
+  const info = page === 'Storage' || page === 'About' || page === 'Notice';
   const statsClock = useSyncExternalStore(stats ? engine.subscribeClock : idle, stats ? engine.getClock : noClock);
   const totals = engine.listening?.totals;
   const { id, listId, query, fromPlayer } = route;
@@ -97,9 +120,17 @@ function Ready() {
   const transport = page === 'Playback Options' || page === 'Sleep Timer' ? playback :
     ['Track', 'Playback', 'Queue', 'Playlists'].includes(page) ? menuPlayback : emptyPlayback;
   const scanLabel = page === 'Settings' ? scanProgress : null;
-  const rows = useMemo(() => menuRows({ page, id, listId, query, fromPlayer }, settings, catalog, transport,
+  const [widgets, setWidgets] = useState([]);
+  useEffect(() => {
+    if (page !== 'Widgets') return;
+    const refresh = () => setWidgets(widgetRows());
+    refresh();
+    const subscription = AppState.addEventListener('change', state => { if (state === 'active') refresh(); });
+    return () => subscription.remove();
+  }, [page]);
+  const rows = useMemo(() => page === 'Widgets' ? widgets : menuRows({ page, id, listId, query, fromPlayer }, settings, catalog, transport,
     session.lists, statsClock ? totals : undefined, scanLabel, { folder, job, history: { rows: historyRows } }),
-  [page, id, listId, query, fromPlayer, settings, catalog, transport, session.lists, statsClock, totals, scanLabel, folder, job, historyRows]);
+  [widgets, page, id, listId, query, fromPlayer, settings, catalog, transport, session.lists, statsClock, totals, scanLabel, folder, job, historyRows]);
   const flow = page === 'Cover Flow' && albums.length > 0;
   const track = byId.get(playback.current);
   const lyrics = page === 'Lyrics' && !!track;
@@ -207,6 +238,8 @@ function Ready() {
     if (row.track && !row.action) return pickSong(row, i);
     if (page !== 'Welcome') dispatch({ type: 'select', index: i, count, ids });
     switch (row.action) {
+      case 'widget': return configureWidget(row.widgetId);
+      case 'widgetHelp': return Alert.alert('Home screen widgets', row.help);
       case 'trackActions':
         if (track) open(frame('Track', track.id, track.title), i);
         return;
@@ -333,7 +366,7 @@ function Ready() {
     if (flow) return <CoverFlow albums={albums} index={index} openAlbum={openAlbum}
       changeIndex={i => { if (i !== index) tick(); dispatch({ type: 'select', index: i, count, ids }); }}
       width={width} finish={finish} retro={retro} reduced={reduced} />;
-    if (info) return <LibraryInfo actionRef={infoRef} reduced={reduced} storage={page === 'Storage'} catalog={catalog} finish={finish} done={() => back()} />;
+    if (info) return <LibraryInfo notice={page === 'Notice' ? require('../legal/THIRD_PARTY_NOTICES')[id] : null} actionRef={infoRef} reduced={reduced} storage={page === 'Storage'} catalog={catalog} finish={finish} done={() => back()} />;
     if (history && !count) return <View style={styles.centered}>
       <Text style={{ color, textAlign: 'center' }}>{history.loading ? 'Loading…' : history.error ?
         'Could not read history. Reopen to retry.' : page === 'Recently Played' ?

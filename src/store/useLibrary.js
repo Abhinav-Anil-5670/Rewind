@@ -1,3 +1,4 @@
+import { connectWidgets } from '../widgets/bridge';
 import { wheelLevel } from '../audio/clicks';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState } from 'react-native';
@@ -35,6 +36,7 @@ export function useLibrary() {
   const scanning = useRef(false);
   const busy = useRef(false);
   const collectionBusy = useRef(false);
+  const widgets = useRef(null);
   const cancelled = useRef(false);
 
   useEffect(() => {
@@ -67,6 +69,7 @@ export function useLibrary() {
       if (!active) return;
       if (AppState.currentState && AppState.currentState !== 'active') engine.setForeground(false);
       subscription = AppState.addEventListener('change', state => engine.setForeground(state === 'active'));
+      widgets.current = connectWidgets(engine, settings.theme);
       setSession({ db, catalog, engine, settings, lists });
       if (missing) message(`${missing} missing local file(s). Records kept. Rescan the folder or import the originals again.`);
       else if (unclaimed) message('Unindexed audio copies were kept. Import the originals to reconnect them.');
@@ -76,10 +79,16 @@ export function useLibrary() {
     return () => {
       active = false;
       subscription?.remove();
+      widgets.current?.close();
+      widgets.current = null;
       engine?.close();
       booted.then(() => db ? db.close() : connection?.closeAsync()).catch(() => {});
     };
   }, [attempt]);
+
+  useEffect(() => {
+    widgets.current?.refresh(session?.settings.theme);
+  }, [session?.settings.theme, session?.catalog]);
 
   const retry = useCallback(() => {
     setError(false);

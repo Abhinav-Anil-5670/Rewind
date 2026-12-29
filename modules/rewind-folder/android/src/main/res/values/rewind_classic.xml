@@ -1,0 +1,14 @@
+<resources>
+    <string name="rewind_classic_name">Rewind Classic Now Playing</string>
+    <string name="rewind_classic_description">Album artwork, song times and playback controls.</string>
+    <string name="rewind_classic_label">Now Playing</string>
+    <style name="RewindClock">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">11dp</item>
+        <item name="android:textColor">#17232B</item>
+        <item name="android:text">--:--</item>
+    </style>
+</resources>
