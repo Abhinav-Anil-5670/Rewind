@@ -50,7 +50,7 @@
   },
   "overrides": {
     "@expo/fingerprint@0.22.0": {
-      "minimatch": "11.0.13"
+      "minimatch": "11.0.25"
     },
     "babel-plugin-istanbul@6": {
       "test-exclude": "7.0.2"
