@@ -1,3 +1,5 @@
+import { glides } from './motion';
+import { directions } from '../gestures/directions';
 import { useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,7 +15,7 @@ const confirm = choices('Cancel', 'Restart');
 const replace = choices('Cancel', 'New Game');
 const result = choices('Play Again', 'Exit');
 
-export default function SnakeScreen({ store, settings, resume, controls, onSteering, tick, exit,
+export default function SnakeScreen({ store, settings, resume, controls, onSteering, tick, exit, music, toggleMusic,
   width, height, finish, reduced, touchscreen }) {
   const [round] = useState(() => createRound(store, settings, resume));
   const [game, setGame] = useState(round.game);
@@ -23,8 +25,9 @@ export default function SnakeScreen({ store, settings, resume, controls, onSteer
   const focused = useRef(true);
   const playing = game.phase === 'playing';
   const ended = game.phase === 'over' || game.phase === 'victory';
+  const pauseRows = music ? [...paused, ...choices(music)] : paused;
   const rows = panel === 'help' ? instructions : panel === 'replace' ? replace :
-    panel === 'restart' ? confirm : ended ? result : paused;
+    panel === 'restart' ? confirm : ended ? result : pauseRows;
   const board = !panel && (playing || game.phase === 'ready');
 
   useLayoutEffect(() => {
@@ -63,7 +66,11 @@ export default function SnakeScreen({ store, settings, resume, controls, onSteer
   function activate(i) {
     tick();
     const choice = rows[i]?.action;
-    if (choice === 'Resume') return start();
+    if (choice === 'Resume') {
+      setIndex(0);
+      return start();
+    }
+    if (music && choice === music) return toggleMusic();
     if (choice === 'How to Play') return show('help');
     if (choice === 'Restart' && !panel) return show('restart');
     if (choice === 'Restart' || choice === 'Play Again' || choice === 'New Game') {
@@ -75,18 +82,18 @@ export default function SnakeScreen({ store, settings, resume, controls, onSteer
   }
   useImperativeHandle(controls, () => ({
     key(key) {
-      if (key === 'menu' || key === 'home') return back();
+      if (round.game.phase === 'playing') {
+        if (Object.hasOwn(directions, key)) return round.turn(directions[key]);
+        return round.pause();
+      }
+      if (key === 'menu' || key === 'home' || key === 'back') return back();
       if (key === 'select') {
-        if (round.game.phase === 'playing') return round.pause();
         if (board) return start();
         return activate(index);
       }
-      if (key === 'previous' || key === 'next') round.turn(key === 'next' ? 1 : -1, true);
     },
     step(steps) {
-      if (round.game.phase === 'playing') {
-        if (round.turn(Math.sign(steps), true)) tick(1);
-      } else if (!board) {
+      if (!board) {
         const from = menu.current?.wheelStart() ?? index;
         const next = Math.min(rows.length - 1, Math.max(0, from + steps));
         if (next !== from) tick(Math.abs(next - from));
@@ -97,7 +104,7 @@ export default function SnakeScreen({ store, settings, resume, controls, onSteer
   }));
 
   if (board) return <SnakeBoard {...{ game, width, height, touchscreen }} best={round.best}
-    lcd={finish.lcd} turn={round.turn} pause={round.pause} />;
+    smooth={glides(settings.movementStyle, reduced)} lcd={finish.lcd} turn={round.turn} pause={round.pause} />;
 
   const title = panel === 'help' ? 'How to Play' : panel === 'replace' ? 'Replace saved game?' :
     panel === 'restart' ? 'Restart game?' : !ended ? 'Paused' : game.phase === 'victory' ? 'Victory' : 'Game Over';
@@ -116,7 +123,7 @@ export default function SnakeScreen({ store, settings, resume, controls, onSteer
         {ended && round.record ? '★ New high score' : game.mode + ' · ' + game.difficulty}
       </Text>
     </View>}
-    <MenuList key={panel ?? game.phase} menuRef={menu} rows={rows} index={index} reveal={index}
+    <MenuList key={panel ?? game.phase} menuRef={menu} rows={rows} index={Math.min(index, rows.length - 1)} reveal={index}
       finish={finish} reduced={reduced} retro={settings.theme === 'Retro'} activate={activate} />
   </>;
 }

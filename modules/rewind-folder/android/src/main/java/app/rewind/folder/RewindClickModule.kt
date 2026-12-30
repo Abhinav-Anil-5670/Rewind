@@ -42,7 +42,7 @@ class RewindClickModule : Module() {
     AsyncFunction("prepareGame") {
       games.prepare(requireNotNull(appContext.reactContext).cacheDir)
     }
-    Function("gameEffect") { event: String, gain: Double -> games.play(event, gain) }
+    AsyncFunction("gameEffect") { event: String, gain: Double -> games.play(event, gain) }
     OnDestroy {
       games.close()
       dispose()

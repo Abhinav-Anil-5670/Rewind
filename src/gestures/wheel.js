@@ -21,7 +21,7 @@ export function beginWheel(x, y, diameter) {
 }
 
 // Mutates only the current touch session. React receives whole menu steps.
-export function moveWheel(touch, x, y, steering = false) {
+export function moveWheel(touch, x, y) {
   const { angle } = sample(x, y, touch.diameter);
   if (Math.hypot(x - touch.x, y - touch.y) > TAP_SLOP) touch.dragged = true;
   const last = touch.last;
@@ -48,12 +48,6 @@ export function moveWheel(touch, x, y, steering = false) {
   }
   const delta = angle - last;
   touch.remainder += Math.atan2(Math.sin(delta), Math.cos(delta));
-  // One deliberate arc per contact, even across ±π or coalesced events.
-  if (steering) {
-    if (touch.turned || Math.abs(touch.remainder) < Math.PI * 2 / 9) return 0;
-    touch.turned = touch.dragged = true;
-    return Math.sign(touch.remainder);
-  }
   const steps = Math.trunc(touch.remainder / STEP);
   if (steps) {
     touch.dragged = true;

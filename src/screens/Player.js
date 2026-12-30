@@ -189,7 +189,7 @@ function Ready() {
   }, []);
   useEffect(() => {
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (gameControls.current) { gameControls.current.key('menu'); return true; }
+      if (gameControls.current) { gameControls.current.key('back'); return true; }
       if (editorRef.current) { editorRef.current.back(); return true; }
       if (progress) { cancelImport(); return true; }
       if (lyricAction.current?.cancel()) return true;
@@ -333,11 +333,8 @@ function Ready() {
   }
   function keyPress(key) {
     // Only the wheel dispatches keys. Display taps share actions, never this sound.
-    playClick?.(1);
-    if (snake) {
-      if (key === 'play') return engine.toggle();
-      return gameControls.current?.key(key);
-    }
+    if (!snake || !steering) playClick?.(1);
+    if (snake) return gameControls.current?.key(key);
     if (editorRef.current) {
       if (key === 'select') return editorRef.current.select();
       if (key === 'menu' || key === 'home') return editorRef.current.back();
@@ -448,6 +445,13 @@ function Ready() {
 
   function display(width, height) {
     if (snake) return <SnakeScreen store={session.snake} settings={settings} resume={id === 'resume'}
+      music={engine.native && track && !track.unavailable && !playback.loading && !playback.error && !playback.ended
+        ? (playback.playing ? 'Pause Music' : 'Resume Music') : null}
+      toggleMusic={() => {
+        const state = engine.getState();
+        if (state.current === track?.id && state.current && state.playing === playback.playing &&
+          !state.loading && !state.error && !state.ended) engine.toggle();
+      }}
       controls={gameControls} onSteering={setSteering} tick={tick} exit={() => back()}
       {...{ width, height, finish, reduced, touchscreen }} />;
     if (actions.editor && !touchscreen) return <LibraryEditor {...actions} finish={finish} wheelRef={editorRef} reduced={reduced} />;
@@ -480,7 +484,7 @@ function Ready() {
   return <>
     {actions.editor && touchscreen && <LibraryEditor {...actions} finish={finish} />}
     <DeviceShell touchscreen={touchscreen} finish={finish} renderScreen={display}
-      renderWheel={diameter => <ClickWheel diameter={diameter} finish={finish} steering={snake && steering} onStep={step} onKey={keyPress}
+      renderWheel={diameter => <ClickWheel key={snake && steering ? 'directions' : 'wheel'} diameter={diameter} finish={finish} steering={snake && steering} onStep={step} onKey={keyPress}
         centerLabel={snake ? (steering ? 'Pause Snake' : 'Start or select') : actions.editor ? 'Select editor item' : volumeMode ? (gameSettings ? 'Finish game volume' : 'Finish wheel volume') : lyrics ? 'Lyrics timing or retry' : progress ? 'Stop import' : now ? (seekMode ? 'Switch to volume' : 'Switch to seek') :
           info ? 'Done' : flow ? 'Open album' : undefined}
         canSelect={!progress?.picking} holdLabel={now ? 'Playback Options' : lyrics ? 'Browse lyrics' : undefined}

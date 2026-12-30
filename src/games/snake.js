@@ -48,10 +48,9 @@ export function swipeDirection(dx, dy) {
   return x > y ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
 }
 
-export function steer(game, input, relative = false) {
+export function steer(game, next) {
   if (game.phase !== 'playing' || game.turns.length >= 2) return game;
   const from = game.turns.at(-1) ?? game.direction;
-  const next = relative ? (from + input + 4) % 4 : input;
   if (![0, 1, 2, 3].includes(next) || next % 2 === from % 2) return game;
   return { ...game, turns: [...game.turns, next] };
 }

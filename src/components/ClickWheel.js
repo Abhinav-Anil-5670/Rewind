@@ -1,3 +1,4 @@
+import { beginDirection, moveDirection } from '../gestures/directions';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,12 +38,13 @@ export default function ClickWheel({ diameter, finish, steering, onStep, onKey, 
       clear();
       if (event.numberOfTouches !== 1 || !event.changedTouches.length) return;
       const { x, y } = event.changedTouches[0];
-      const touch = beginWheel(x, y, diameter);
+      const pad = steering && beginDirection(x, y, diameter, onKey);
+      const touch = pad || beginWheel(x, y, diameter);
       session.current = touch;
       setPressed(touch.key);
       if (touch.key === 'menu' || (touch.key === 'select' && canHold)) {
         timer.current = setTimeout(() => {
-          if (session.current === touch && !touch.dragged) {
+          if (session.current === touch && !touch.dragged && (!pad || pad.pending)) {
             session.current = null;
             setPressed(null);
             onKey(touch.key === 'menu' ? 'home' : 'options');
@@ -55,7 +57,14 @@ export default function ClickWheel({ diameter, finish, steering, onStep, onKey, 
       if (!touch) return;
       if (event.numberOfTouches !== 1 || !event.changedTouches.length) return clear();
       const { x, y } = event.changedTouches[0];
-      const steps = moveWheel(touch, x, y, steering);
+      if (steering && touch.pending !== undefined) {
+        const last = touch.key;
+        moveDirection(touch, x, y, onKey);
+        if (!touch.pending) clearTimeout(timer.current);
+        if (last !== touch.key) setPressed(touch.key);
+        return;
+      }
+      const steps = moveWheel(touch, x, y);
       if (touch.dragged) {
         clearTimeout(timer.current);
         setPressed(null);
@@ -65,8 +74,12 @@ export default function ClickWheel({ diameter, finish, steering, onStep, onKey, 
     onTouchesUp(event) {
       if (session.current && event.changedTouches.length) {
         const { x, y } = event.changedTouches[0];
-        const key = releaseWheel(session.current, x, y);
-        if (key) onKey(key);
+        if (steering && session.current.pending !== undefined) {
+          moveDirection(session.current, x, y, onKey, true);
+        } else {
+          const key = releaseWheel(session.current, x, y);
+          if (key) onKey(key);
+        }
       }
       clear();
     },
@@ -86,12 +99,16 @@ export default function ClickWheel({ diameter, finish, steering, onStep, onKey, 
           const [x, y] = [[0.5, 0.16], [0.15, 0.5], [0.85, 0.5], [0.5, 0.84]][index];
           const width = key === 'menu' ? 64 : 44;
           return <View key={key} accessible accessibilityRole="button"
-            accessibilityLabel={{ menu: 'Menu', previous: steering ? 'Turn left' : 'Previous track', next: steering ? 'Turn right' : 'Next track', play: 'Play or pause' }[key]}
-            accessibilityState={{ disabled: key !== 'menu' && !hasQueue && (!steering || key === 'play') }}
-            accessibilityActions={key === 'menu' ? [{ name: 'activate' }, { name: 'longpress', label: 'Home' }] : [{ name: 'activate' }]}
+            accessibilityLabel={steering ? ['Up', 'Left', 'Right', 'Down'][index] :
+              ['Menu', 'Previous track', 'Next track', 'Play or pause'][index]}
+            accessibilityState={{ disabled: !steering && key !== 'menu' && !hasQueue }}
+            accessibilityActions={key === 'menu' ? [{ name: 'activate' }, { name: 'longpress', label: steering ? 'Pause Snake' : 'Home' }] : [{ name: 'activate' }]}
             onAccessibilityAction={({ nativeEvent }) => onKey(nativeEvent.actionName === 'longpress' ? 'home' : key)}
             style={[styles.mark, { width, left: pos(x, width), top: pos(y, 44), opacity: pressed === key ? 0.55 : 1 }]}>
-            {key === 'menu' ? <Text style={[styles.menu, { color: finish.key }]}>MENU</Text>
+            {steering ? <View style={{ transform: [{ rotate: [0, -90, 90, 180][index] + 'deg' }] }}>
+              <View style={[styles.arrow, { borderColor: finish.key }]} />
+              <View style={[styles.stem, { backgroundColor: finish.key }]} />
+            </View> : key === 'menu' ? <Text style={[styles.menu, { color: finish.key }]}>MENU</Text>
               : <Transport kind={key} ink={finish.key} />}
           </View>;
         })}
@@ -112,6 +129,8 @@ const styles = StyleSheet.create({
   full: { flex: 1 },
   outer: { ...StyleSheet.absoluteFill, padding: 2 },
   ring: { flex: 1, boxShadow: 'inset 0 2px 4px #11191c18', borderWidth: StyleSheet.hairlineWidth, borderColor: '#ffffff58' },
+  arrow: { width: 12, height: 12, borderTopWidth: 2.5, borderLeftWidth: 2.5, transform: [{ rotate: '45deg' }] },
+  stem: { alignSelf: 'center', width: 2.5, height: 16, marginTop: -12, borderRadius: 1 },
   mark: { position: 'absolute', height: 44, alignItems: 'center', justifyContent: 'center' },
   menu: { fontSize: 13, fontWeight: '800', letterSpacing: 0.8 },
   symbol: { flexDirection: 'row', alignItems: 'center' },

@@ -83,6 +83,7 @@ export function menuRows(route, settings, catalog, playback, lists = [], totals 
     case 'Snake':
     case 'Difficulty':
     case 'Game Mode':
+    case 'Movement Style':
     case 'High Scores':
     case 'How to Play': return snakeRows(route.page, settings, music.snake, link);
     case 'Music': return [...pages(['Artists', 'Albums']), link('Songs', null, 'All Songs'),

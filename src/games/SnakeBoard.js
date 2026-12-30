@@ -1,4 +1,5 @@
-import { memo } from 'react';
+import SnakeBody from './SnakeBody';
+import { memo, useRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { cols, rows, level, swipeDirection } from './snake';
@@ -17,21 +18,28 @@ function Readout({ children, color, size, label }) {
     style={[styles.digits, { color, fontSize: size }]}>{children}</Text>;
 }
 
-export default function SnakeBoard({ game, best, lcd, width, height, touchscreen, turn, pause }) {
-  const { paper, ink, body, grid, fruit } = lcd;
+export default function SnakeBoard({ game, best, lcd, width, height, touchscreen, turn, pause, smooth }) {
+  const { paper, ink, grid, fruit } = lcd;
   const ready = game.phase === 'ready';
   const cell = Math.floor(Math.min((width - 16) / cols, (height - 66) / rows) * 2) / 2;
   const tile = (id, inset = 1) => ({
     position: 'absolute', left: id % cols * cell + inset, top: Math.floor(id / cols) * cell + inset,
     width: cell - inset * 2, height: cell - inset * 2,
   });
+  const sent = useRef(false);
+  function request(e) {
+    if (sent.current || e.canceled || !touchscreen) return;
+    const direction = swipeDirection(e.translationX, e.translationY);
+    if (direction !== null) {
+      sent.current = true;
+      turn(direction);
+    }
+  }
   const swipe = usePanGesture({
     enabled: touchscreen && !ready, disableReanimated: true, maxPointers: 1, minDistance: 12,
-    onDeactivate(e) {
-      if (e.canceled) return;
-      const direction = swipeDirection(e.translationX, e.translationY);
-      if (direction !== null) turn(direction);
-    },
+    onBegin() { sent.current = false; },
+    onUpdate: request,
+    onDeactivate: request,
   });
   return <GestureDetector gesture={swipe}>
     <View testID="snake-board" collapsable={false} style={[styles.lcd, { backgroundColor: paper }]}>
@@ -43,12 +51,7 @@ export default function SnakeBoard({ game, best, lcd, width, height, touchscreen
       <View style={{ borderWidth: 2, borderColor: ink, padding: 1 }}>
         <View style={{ width: cols * cell, height: rows * cell, overflow: 'hidden' }}>
           <Grid cell={cell} color={grid} />
-          {game.body.map((id, i) => i ? <View key={id} style={[tile(id), { backgroundColor: body, borderRadius: 1.5 }]} /> :
-            <View key={id} style={[tile(id, 0.5), { backgroundColor: ink, borderRadius: 2,
-              transform: [{ rotate: game.direction * 90 + 'deg' }] }]}>
-              {[0.17, 0.62].map(x => <View key={x} style={{ position: 'absolute', left: cell * x, top: cell * 0.17,
-                width: cell * 0.16, height: cell * 0.23, backgroundColor: paper }} />)}
-            </View>)}
+          <SnakeBody {...{ game, cell, lcd, smooth }} />
           <View style={tile(game.food, 0)}>
             <View style={{ position: 'absolute', backgroundColor: fruit, left: '48%', width: '26%', height: '23%' }} />
             <View style={{ position: 'absolute', backgroundColor: fruit, top: '21%', left: '7%', width: '86%',
