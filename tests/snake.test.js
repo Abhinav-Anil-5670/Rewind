@@ -4,7 +4,15 @@ import {
   restoreGame, rows, scoreKey, snakeOptions, snakeStore, steer, swipeDirection,
 } from '../src/games/snake';
 import { createRound } from '../src/games/round';
-import { beginWheel, moveWheel, releaseWheel } from '../src/gestures/wheel';
+import { beginDirection, moveDirection, directions } from '../src/gestures/directions';
+import { gamePreferences } from '../src/games/preferences';
+import { glides, motionPaths, position } from '../src/games/motion';
+import { prepareFeedback } from '../src/games/feedback';
+
+jest.mock('react-native-reanimated', () => {
+  const real = jest.requireActual('react-native-reanimated');
+  return { ...real, __esModule: true, cancelAnimation: jest.fn(real.cancelAnimation) };
+});
 
 const first = () => 0;
 const play = overrides => ({ ...newGame({}, first), phase: 'playing', ...overrides });
@@ -30,23 +38,37 @@ test('ambiguous swipes and reversal against last queued turn are ignored', () =>
   expect(swipeDirection(28, 26)).toBeNull();
   const game = play();
   expect(steer(game, 3)).toBe(game);
-  const up = steer(game, -1, true);
+  const up = steer(game, 0);
   expect(steer(up, 2)).toBe(up);
-  const right = steer(up, 1, true);
-  expect(steer(right, -1, true)).toBe(right);
+  const right = steer(up, 1);
+  expect(steer(right, 0)).toBe(right);
   const a = advance(right);
   expect(a.direction).toBe(0);
   expect(advance(a).direction).toBe(1);
-  expect(advance(advance(steer(up, -1, true))).direction).toBe(3);
+  expect(advance(advance(steer(up, 3))).direction).toBe(3);
 });
 
-test.each([1, -1])('wheel crosses branch cut once per contact, sign %i', sign => {
+test.each([[100, 20, 'menu', 0], [180, 100, 'next', 1], [100, 180, 'play', 2], [20, 100, 'previous', 3]])(
+  'quadrant %i,%i selects a single absolute key', (x, y, key, direction) => {
+    const send = jest.fn();
+    const touch = beginDirection(x, y, 200, send);
+    moveDirection(touch, x, y, send);
+    moveDirection(touch, x, y, send, true);
+    expect(send.mock.calls).toEqual([[key]]);
+    expect(directions[key]).toBe(direction);
+  });
+
+test.each([1, -1])('continuous slide through every quadrant with boundary hysteresis, sign %i', sign => {
   const point = degrees => [100 + 80 * Math.cos(degrees * Math.PI / 180), 100 + 80 * Math.sin(degrees * Math.PI / 180)];
-  const gesture = beginWheel(...point(sign * 155), 200);
-  expect(moveWheel(gesture, ...point(sign * 185), true)).toBe(0);
-  expect(moveWheel(gesture, ...point(sign * 205), true)).toBe(sign);
-  expect(moveWheel(gesture, ...point(sign * 270), true)).toBe(0);
-  expect(releaseWheel(gesture, ...point(sign * 155))).toBeNull();
+  const send = jest.fn();
+  const gesture = beginDirection(...point(0), 200, send);
+  for (const angle of [44, 46, 44, 59, 45, 90, 155, 185, 205, 270, 359]) {
+    moveDirection(gesture, ...point(angle * sign), send);
+  }
+  expect(send.mock.calls.flat()).toEqual(sign === 1
+    ? ['next', 'play', 'previous', 'menu', 'next'] : ['next', 'menu', 'previous', 'play', 'next']);
+  expect(beginDirection(100, 100, 200, send)).toBeNull();
+  expect(beginDirection(201, 100, 200, send)).toBeNull();
 });
 
 test('growth and random rank selection skip every occupied cell', () => {
@@ -123,7 +145,7 @@ describe('clock and checkpoints', () => {
     expect(db.save).toHaveBeenCalledTimes(1);
     jest.advanceTimersByTime(230);
     expect(db.save).toHaveBeenCalledTimes(2);
-    round.turn(1, true);
+    round.turn(2);
     round.pause();
     expect(jest.getTimerCount()).toBe(0);
     const saved = db.save.mock.calls.at(-1)[1];
@@ -148,7 +170,7 @@ describe('clock and checkpoints', () => {
     round.attach(jest.fn(), audio);
     round.start();
     jest.advanceTimersByTime(230 * 13);
-    expect(audio.mock.calls).toEqual([['record'], ['over']]);
+    expect(audio.mock.calls).toEqual([['food-record'], ['over']]);
     expect(round.record).toBe(true);
     expect(store.scores[scoreKey(round.game)]).toBe(10);
     expect(store.session).toBeNull();
@@ -185,4 +207,136 @@ test('sound settings clearly show unavailable on builds without the native effec
   expect(items[0]).toMatchObject({ disabled: true, detail: 'Unavailable' });
   expect(items[1].disabled).toBe(true);
   expect(items[2]).toMatchObject({ action: 'gameHaptics', detail: 'On' });
+});
+
+test('movement is a presentation preference independent of scores and saved rules', () => {
+  expect(gamePreferences().movementStyle).toBe('Smooth');
+  expect(gamePreferences({ movementStyle: 'invalid' }).movementStyle).toBe('Smooth');
+  const prefs = gamePreferences({ movementStyle: 'Classic Grid' });
+  expect(gamePreferences(JSON.parse(JSON.stringify(prefs)))).toEqual(prefs);
+  expect(glides('Smooth', true)).toBe(false);
+  expect(glides('Smooth', false)).toBe(true);
+  expect(glides('Classic Grid', false)).toBe(false);
+  const outcomes = ['Classic Grid', 'Smooth'].map(movementStyle => {
+    const game = newGame({ movementStyle }, first);
+    let current = { ...game, phase: 'playing', food: 128 };
+    for (let i = 0; i < 13; i++) current = advance(current, first);
+    expect(current).toMatchObject({ phase: 'over', score: 10 });
+    return current;
+  });
+  expect(outcomes[0]).toEqual(outcomes[1]);
+});
+
+test('interpolation follows each segment around corners, clamps and holds a growing tail', () => {
+  const paths = motionPaths([42, 41, 21, 20], [22, 42, 41, 21, 20]);
+  expect(paths.map(p => position(p, 0.5))).toEqual([
+    { x: 2, y: 1.5 }, { x: 1.5, y: 2 }, { x: 1, y: 1.5 }, { x: 0.5, y: 1 }, { x: 0, y: 1 },
+  ]);
+  expect(position(paths[0], -1)).toEqual({ x: 2, y: 2 });
+  expect(position(paths[0], 3)).toEqual({ x: 2, y: 1 });
+});
+
+test.each([[39, 20, 'x', -0.5, 19.5], [20, 39, 'x', 19.5, -0.5],
+  [240, 0, 'y', -0.5, 12.5], [0, 240, 'y', 12.5, -0.5]])(
+  'wrap %i to %i draws clipped copies at opposite borders', (from, to, axis, enter, leave) => {
+    const [path] = motionPaths([from], [to]);
+    expect(position(path, 0.5)[axis]).toBe(enter);
+    expect(position(path, 0.5, true)[axis]).toBe(leave);
+  });
+
+test.each([[true, true], [true, false], [false, true], [false, false]])(
+  'one apple pulse with sounds %s and haptics %s', (gameSounds, gameHaptics) => {
+    const bank = { prepareGame: jest.fn(), gameEffect: jest.fn() };
+    const pulse = jest.fn();
+    const send = prepareFeedback({ gameSounds, gameHaptics, gameVolume: 25 }, bank, pulse);
+    send('food-record');
+    expect(bank.prepareGame).toHaveBeenCalledTimes(Number(gameSounds));
+    expect(bank.gameEffect.mock.calls).toEqual(gameSounds ? [['food-record', 0.125]] : []);
+    expect(pulse.mock.calls).toEqual(gameHaptics ? [[true]] : []);
+  });
+
+test('muted or missing and throwing feedback devices leave gameplay safe', () => {
+  const fail = () => { throw Error('no hardware'); };
+  const bank = { prepareGame: fail, gameEffect: fail };
+  expect(() => prepareFeedback({}, bank, fail)('food')).not.toThrow();
+  expect(() => prepareFeedback({}, null, fail)('over')).not.toThrow();
+  const effect = jest.fn();
+  prepareFeedback({ gameVolume: 0 }, { gameEffect: effect }, jest.fn())('start');
+  expect(effect).not.toHaveBeenCalled();
+});
+
+describe('authoritative effects and clock', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+  test('start once, silent resume and detach, no catch-up after a long stall', () => {
+    const round = createRound(snakeStore({ save: async () => {} }), {}, false, first);
+    const effects = jest.fn();
+    const stop = round.attach(jest.fn(), effects);
+    round.start();
+    round.pause();
+    round.start();
+    const clock = jest.spyOn(performance, 'now').mockReturnValue(1500);
+    try {
+      jest.advanceTimersByTime(230);
+      expect(round.game.phase).toBe('paused');
+      expect(effects.mock.calls).toEqual([['start']]);
+      stop();
+      expect(jest.getTimerCount()).toBe(0);
+    } finally { clock.mockRestore(); }
+  });
+  test.each([4, 8, 259])('apple at length %i generates one coordinated event and no restoration effects', length => {
+    const path = Array.from({ length: rows * cols }, (_, i) =>
+      Math.floor(i / cols) % 2 ? i + cols - 1 - 2 * (i % cols) : i);
+    const session = { ...paused, score: (length - 4) * 10, body: path.slice(0, length).reverse(), food: path[length] };
+    const store = snakeStore({ save: async () => {} }, { session });
+    const round = createRound(store, {}, true, first);
+    const effects = jest.fn();
+    const stop = round.attach(jest.fn(), effects);
+    round.start();
+    expect(effects).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(interval(session));
+    expect(effects.mock.calls).toEqual([[length === 259 ? 'food-victory-record' : length === 8 ? 'food-level-record' : 'food-record']]);
+    stop();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
+test('normal callback work does not add drift to successive deadlines', () => {
+  jest.useFakeTimers();
+  try {
+    const round = createRound(snakeStore({ save: async () => {} }), { mode: 'Wrap' }, false, first);
+    const samples = [];
+    const stop = round.attach(game => {
+      if (game.phase === 'playing') {
+        samples.push(performance.now());
+        jest.advanceTimersByTime(9);
+      }
+    }, jest.fn());
+    round.start();
+    jest.advanceTimersByTime(230 * 6);
+    expect(samples.slice(1, 7).map((time, i) => time - samples[i])).toEqual([230, 230, 230, 230, 230, 230]);
+    stop();
+    expect(jest.getTimerCount()).toBe(0);
+  } finally { jest.useRealTimers(); }
+});
+
+test('presentation tears down its UI clock and Classic Grid never starts a glide', async () => {
+  const { render } = require('@testing-library/react-native/pure');
+  const { finishes } = require('../src/theme/finishes');
+  const Animated = require('react-native-reanimated');
+  const SnakeBody = require('../src/games/SnakeBody').default;
+  const cancel = Animated.cancelAnimation;
+  const props = { cell: 10, lcd: finishes.Silver };
+  try {
+    const game = play({ mode: 'Wrap' });
+    const view = await render(<SnakeBody game={game} smooth {...props} />);
+    await view.rerender(<SnakeBody game={advance(game)} smooth {...props} />);
+    cancel.mockClear();
+    await view.rerender(<SnakeBody game={paused} smooth={false} {...props} />);
+    expect(cancel).toHaveBeenCalled();
+    cancel.mockClear();
+    await view.rerender(<SnakeBody game={game} smooth={false} {...props} />);
+    await view.unmount();
+    expect(cancel).not.toHaveBeenCalled();
+  } finally { cancel.mockClear(); }
 });

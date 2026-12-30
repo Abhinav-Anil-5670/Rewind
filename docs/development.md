@@ -96,23 +96,25 @@ The [lyrics service](../src/lyrics/service.js) checks a matching local cache, tr
 
 ## Experimental Snake · Android test candidate
 
-Version 1.4.0 in this checkout is a development checkpoint for physical testing. The stable download remains v1.3.0. **Games → Snake** is the only game. Center starts, pauses or resumes play. Play/Pause still controls music. **Settings → Games** adjusts feedback separately from the wheel.
+Version 1.4.0 in this checkout is a development checkpoint for physical testing. The stable download remains v1.3.0. **Games → Snake** is the only game. Center starts, pauses or resumes play. During play the four wheel buttons steer. Hold MENU to pause. With a track loaded, use Pause Music or Resume Music in the pause menu. **Settings → Games** adjusts feedback separately from the wheel.
 
 The [game engine](../src/games/snake.js) and [round controller](../src/games/round.js) save six local records and one unfinished round in the existing SQLite state table (schema 8). Interrupted games return paused. The latest moves since the last checkpoint may be lost on abrupt termination.
 
-[GameSounds.kt](../modules/rewind-folder/android/src/main/java/app/rewind/folder/GameSounds.kt) synthesizes the four original effects for food, loss, records and victory as 22,050 Hz mono PCM pitch sweeps. Android SoundPool loads temporary WAVs, then the generator removes them. No sampled music, extra player, service, permission or third-party dependency is required. Game sound is unavailable on iOS and Expo Go.
+[GameSounds.kt](../modules/rewind-folder/android/src/main/java/app/rewind/folder/GameSounds.kt) synthesizes original start, apple and loss sounds plus level, record and victory accents as 22,050 Hz mono PCM pitch sweeps. Each apple has one 72 ms blip and one optional light haptic request. Milestone accents share the same sample. Android SoundPool loads temporary WAVs, then the generator removes them. No sampled music, extra player, service, permission or third-party dependency is required. Game sound is unavailable on iOS and Expo Go.
 
 ### Signed Android phone checklist
 
 Record the commit, phone, Android version and observed failures or awkward controls before starting another game. Keep personal screenshots and logs private.
 
 - [ ] **Before installing**, record folder access, library counts, playlists, favorites, listening history, settings and each widget's configuration. Keep a backup of the original music. Use the signed preview from the tested commit, never a local debug-signed build.
-- [ ] Run `shasum -a 256 -c Rewind.apk.sha256` beside the candidate on macOS. Compare `apksigner verify --print-certs` and `aapt dump badging` for the installed APK and candidate. Require matching certificates, `app.rewind.player`, version 1.4.0 and a higher version code (published v1.3.0 uses 9). To copy the installed base APK for comparison, locate it with `adb shell pm path app.rewind.player` and use `adb pull` with the returned base.apk path, omitting the `package:` prefix.
+- [ ] Verify the saved SHA-256 checksum before transferring the APK. Compare `apksigner verify --print-certs` and `aapt dump badging` for the installed APK and candidate. Require matching certificates, `app.rewind.player`, version 1.4.0 and a higher version code (the first signed Snake test uses 13). To copy the installed base APK for comparison, locate it with `adb shell pm path app.rewind.player` and use `adb pull` with the returned base.apk path, omitting the `package:` prefix.
 - [ ] Install only as an **in-place update**. Stop on any mismatch or request to remove Rewind. Never uninstall, clear data or force a downgrade. Recheck the recorded state, nested folder scan, metadata, art, lyrics, Recently Played, Most Played, shuffle and repeat.
 - [ ] Try Silver, Midnight and Retro. Play Easy, Normal and Hard in Classic and Wrap. Check wall, self-hit, fruit, score and game-over behavior.
-- [ ] Turn clockwise and anticlockwise just below and above 40°. Expect one relative turn per contact. Lift between turns. Try rapid turns, Previous/Next, display swipes and wheel-only play with touch disabled.
-- [ ] Pause, resume, restart, exit and reopen. Check each high score and recover an unfinished game after closing Rewind. Background and lock the phone during play. Return paused without catch-up.
-- [ ] Play music throughout. Check audible effects, independent game volume, sound and haptic toggles, wheel feedback, Play/Pause and automatic track advancement. Test interruptions, wired headphones, Bluetooth, external media controls and sleep timer expiry.
+- [ ] Tap MENU for up, Next for right, Play/Pause for down and Previous for left. Slide across quadrants without lifting. Hover near diagonals and check for jitter, repeated commands or accidental reversals. Queue two rapid turns. Try swipes, wheel-only play, holding MENU and normal wheel behavior after exit.
+- [ ] Compare Smooth (default) and Classic Grid under Games → Snake → Movement Style. Test corners, growth and Wrap seams. Check that reduced motion temporarily uses grid steps without changing the saved preference.
+- [ ] Resume a saved round from the first test build and verify the six records. Pause, restart, exit, reopen and lock the screen. Check that returning restores a paused game without catch-up.
+- [ ] Collect an apple with sound and vibration both enabled, each enabled alone and both disabled. Expect one blip and one light pulse when enabled. Check start, level, record, game-over and victory cues. Vary game volume independently of music and wheel clicks.
+- [ ] Pause and resume music from the pause menu. Check position, queue, automatic advancement, interruptions, wired headphones, Bluetooth, external controls and sleep timer expiry during play. Watch for input lag, stutter, heat and battery drain in extended Hard sessions.
 - [ ] Use Mini Player, Classic Now Playing, Pocket iPod and Recently Played during gameplay. Verify transport, shortcuts, saved themes and display options. Check responsiveness, battery consumption and heat during an extended session.
 
 ## Android widgets and release checks
@@ -124,6 +126,10 @@ The native providers in `modules/rewind-folder/android` observe the existing Exp
 With JDK 17, Gradle 9.4.1 wrapper cache, SDK Platform 35 and Build Tools 37.0.0, run `bash tests/android/run-widget-checks.sh emulator-5554` against a disposable emulator. Set `ANDROID_HOME`, point `ANDROID_DEBUG_KEYSTORE` at an existing absolute debug key path and supply its password in `ANDROID_DEBUG_STORE_PASSWORD`. Never use production credentials.
 
 Run `npm audit --omit=dev` separately from the full audit. The latter reports [parse5 denial of service](https://github.com/advisories/GHSA-wp8c-jm64-5g84) through jsdom, its types and Jest’s jsdom environment. The locked 7.3.0 is the latest compatible 7.x. Fixed 8.1.1 lies outside the consumers’ ranges. Avoid untrusted HTML in tests and update when supported. npm does not scan Maven or bundled native libraries.
+
+### Fingerprint tooling
+
+The initial production audit reported three moderate entries for one [minimatch pattern compilation advisory](https://github.com/advisories/GHSA-p9q2-3w37-w9wr). Expo 58.1.5 brings in @expo/fingerprint 0.22.0, whose existing override selected minimatch 11.0.13. The override now pins 11.0.25, keeping SDK 58. Fingerprinting runs during development and builds. Neither fingerprint nor minimatch appeared in the Android Hermes bundle or source map. Recheck with `npm audit --omit=dev` after lockfile changes. This result excludes development-only packages.
 
 ## Distribution notices
 

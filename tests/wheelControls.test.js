@@ -354,7 +354,8 @@ test('wheel-only Snake isolates steering, preserves the queue and pauses on inte
   const { engine, update } = setup({ touchscreen: false, gameSounds: false, gameHaptics: false }, db);
   const state = AppState.currentState;
   AppState.currentState = 'active';
-  const listen = jest.spyOn(AppState, 'addEventListener');
+  const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove: jest.fn() }));
+  engine.native = { playing: true };
   const queue = engine.getState().order;
   const store = snakeStore(db);
   const session = useLibrary.getMockImplementation();
@@ -376,12 +377,22 @@ test('wheel-only Snake isolates steering, preserves the queue and pauses on inte
     await center();
     expect(mockWheel.steering).toBe(true);
     await rotate(3);
-    await key('Turn left');
-    await key('Turn right');
-    await key('Play or pause');
+    for (const label of ['Up', 'Left', 'Right', 'Down']) await key(label);
+    expect(engine.toggle).not.toHaveBeenCalled();
     await update({ current: 'A' });
     expect(screen.getByTestId('snake-board')).toBeOnTheScreen();
+    await key('Pause Snake');
+    expect(mockWheel.steering).toBe(false);
+    await rotate(4);
+    await center();
     expect(engine.toggle).toHaveBeenCalledTimes(1);
+    await update({ playing: false });
+    expect(screen.getByText('Resume Music')).toBeOnTheScreen();
+    await center();
+    expect(engine.toggle).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Paused')).toBeOnTheScreen();
+    await rotate(-4);
+    await center();
     expect(engine.skip).not.toHaveBeenCalled();
     expect(engine.select).not.toHaveBeenCalled();
     expect(engine.getState().order).toBe(queue);
@@ -391,7 +402,7 @@ test('wheel-only Snake isolates steering, preserves the queue and pauses on inte
     expect(screen.getByText('Paused')).toBeOnTheScreen();
     expect(store.session.phase).toBe('paused');
     await center();
-    await key('Menu');
+    await key('Up', 'longpress');
     await rotate(1);
     await center();
     expect(screen.getByText('Restart game?')).toBeOnTheScreen();
@@ -425,4 +436,88 @@ test('game settings change independently from wheel click and music levels', asy
   await key('Menu');
   expect(screen.getByRole('adjustable', { name: 'Wheel sound volume', value: { now: 100 } })).toBeOnTheScreen();
   expect(engine.toggle).not.toHaveBeenCalled();
+});
+
+test('MENU tap, hold and continuous ring gestures are mutually exclusive during play', async () => {
+  const { AppState } = require('react-native');
+  const { snakeStore, newGame } = require('../src/games/snake');
+  const { engine } = setup({ gameSounds: false, gameHaptics: false, touchscreen: false });
+  const store = snakeStore({ save: async () => {} }, {
+    session: { ...newGame({ mode: 'Wrap' }, () => 0), phase: 'paused' },
+  });
+  const original = useLibrary.getMockImplementation();
+  useLibrary.mockImplementation(function useGameLibrary() {
+    const library = original();
+    library.session.snake = store;
+    return library;
+  });
+  const state = AppState.currentState;
+  const remove = jest.fn();
+  const listen = jest.spyOn(AppState, 'addEventListener').mockImplementation(() => ({ remove }));
+  AppState.currentState = 'active';
+  jest.useFakeTimers();
+  try {
+    await render(<App />);
+    await rotate(5);
+    await select();
+    await select();
+    await rotate(1);
+    await select();
+    expect(screen.queryByText('Pause Music')).toBeNull();
+    expect(screen.queryByText('Resume Music')).toBeNull();
+    const press = () => key('Start or select');
+    const advance = ms => act(async () => jest.advanceTimersByTime(ms));
+    const radius = mockWheel.diameter / 2;
+    const contact = (x, y) => ({ numberOfTouches: 1, changedTouches: [{ x: (1 + x) * radius, y: (1 + y) * radius }] });
+    const top = contact(0, -0.7);
+    await press();
+    await act(async () => mockWheelPan.onTouchesDown(top));
+    await advance(600);
+    await act(async () => mockWheelPan.onTouchesUp(top));
+    expect(screen.getByText('Paused')).toBeOnTheScreen();
+    expect(store.session.direction).toBe(1);
+    expect(store.session.body[0]).toBe(129);
+    await press();
+    await act(async () => {
+      mockWheelPan.onTouchesDown(top);
+      mockWheelPan.onTouchesUp(top);
+    });
+    await advance(230);
+    await key('Pause Snake');
+    expect(store.session.direction).toBe(0);
+    await press();
+    await act(async () => {
+      mockWheelPan.onTouchesDown(contact(-0.7, 0));
+      mockWheelPan.onTouchesMove(contact(-0.7, 0.03));
+      mockWheelPan.onTouchesMove(contact(0, 0.7));
+      mockWheelPan.onTouchesUp(contact(0, 0.7));
+    });
+    await advance(460);
+    await key('Pause Snake');
+    expect(store.session.body.slice(0, 3)).toEqual([128, 108, 109]);
+    expect(engine.toggle).not.toHaveBeenCalled();
+    expect(engine.skip).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Previous track' })).toBeOnTheScreen();
+    await rotate(3);
+    await press();
+    expect(remove).toHaveBeenCalled();
+    const saved = store.session;
+    await rotate(3);
+    await select();
+    expect(screen.getByText('Classic Grid')).toBeOnTheScreen();
+    await select();
+    expect(screen.getByRole('button', { name: 'Movement Style', value: { text: 'Classic Grid' } })).toBeOnTheScreen();
+    await rotate(-3);
+    await select();
+    expect(screen.getByText('Paused')).toBeOnTheScreen();
+    expect(store.session).toEqual(saved);
+    await press();
+    await advance(230);
+    await key('Pause Snake');
+    expect(store.session.body[0]).toBe(148);
+  } finally {
+    listen.mockRestore();
+    AppState.currentState = state;
+    jest.useRealTimers();
+  }
 });
