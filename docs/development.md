@@ -94,7 +94,7 @@ The [playback engine](../src/audio/engine.js) owns the native playlist. Its chec
 
 The [lyrics service](../src/lyrics/service.js) checks a matching local cache, tries LRCLIB when enabled and connected, then falls back to embedded synchronized cues. Per-track timing adjustments are separate for each source. [Cue selection](../src/lyrics/timing.js) follows the playhead and reverses the offset when seeking.
 
-## Experimental Snake · Android test candidate
+## Press Play · Android release candidate
 
 Version 1.4.0 in this checkout is a development checkpoint for physical testing. The stable download remains v1.3.0. **Games → Snake** is the only game. Center starts, pauses or resumes play. During play the four wheel buttons steer. Hold MENU to pause. With a track loaded, use Pause Music or Resume Music in the pause menu. **Settings → Games** adjusts feedback separately from the wheel.
 
@@ -104,11 +104,15 @@ The [game engine](../src/games/snake.js) and [round controller](../src/games/rou
 
 ### Signed Android phone checklist
 
-Record the commit, phone, Android version and observed failures or awkward controls before starting another game. Keep personal screenshots and logs private.
+Record the commit, phone, Android version and any failures before promotion. The original intermittent Next issue on the phone has no confirmed cause. Missing files and delayed native status events are two separately reproduced failure modes. Keep personal screenshots and logs private.
 
 - [ ] **Before installing**, record folder access, library counts, playlists, favorites, listening history, settings and each widget's configuration. Keep a backup of the original music. Use the signed preview from the tested commit, never a local debug-signed build.
-- [ ] Verify the saved SHA-256 checksum before transferring the APK. Compare `apksigner verify --print-certs` and `aapt dump badging` for the installed APK and candidate. Require matching certificates, `app.rewind.player`, version 1.4.0 and a higher version code (the first signed Snake test uses 13). To copy the installed base APK for comparison, locate it with `adb shell pm path app.rewind.player` and use `adb pull` with the returned base.apk path, omitting the `package:` prefix.
+- [ ] Verify the saved SHA-256 checksum before transferring the APK. Compare `apksigner verify --print-certs` and `aapt dump badging` for the installed APK and candidate. Require matching certificates, `app.rewind.player`, version 1.4.0 and a higher version code (the signed refined Snake test uses 14). To copy the installed base APK for comparison, locate it with `adb shell pm path app.rewind.player` and use `adb pull` with the returned base.apk path, omitting the `package:` prefix.
 - [ ] Install only as an **in-place update**. Stop on any mismatch or request to remove Rewind. Never uninstall, clear data or force a downgrade. Recheck the recorded state, nested folder scan, metadata, art, lyrics, Recently Played, Most Played, shuffle and repeat.
+- [ ] Start a different middle song in All Songs. Check the active queue. Repeat Next and Previous from Now Playing and the list, including rapid presses, while playing and paused. Check the start-of-queue Previous restart and the last song with Repeat Off.
+- [ ] Start a playlist with a different order. Browse All Songs and reopen the same track. Confirm no restart or queue replacement. Selecting a different song should switch queues. Without explicit preferences, expect Repeat All for playlists and Off for All Songs. Test explicit shuffle and repeat modes and natural completion.
+- [ ] With disposable copies only, temporarily move the next file outside its folder before a rescan. Skip past it, restore it and go back. Confirm paused state is preserved. Never move personal originals for this test.
+- [ ] Compare the app clock with the Android media-session timeline after a paused skip. The system can temporarily retain an old position. Check the selected title and actual resume point separately. Repeat with notification and Bluetooth transport, near a song boundary and after locking and unlocking. If a skip fails, record the queue index, playback state, mode and file availability.
 - [ ] Try Silver, Midnight and Retro. Play Easy, Normal and Hard in Classic and Wrap. Check wall, self-hit, fruit, score and game-over behavior.
 - [ ] Tap MENU for up, Next for right, Play/Pause for down and Previous for left. Slide across quadrants without lifting. Hover near diagonals and check for jitter, repeated commands or accidental reversals. Queue two rapid turns. Try swipes, wheel-only play, holding MENU and normal wheel behavior after exit.
 - [ ] Compare Smooth (default) and Classic Grid under Games → Snake → Movement Style. Test corners, growth and Wrap seams. Check that reduced motion temporarily uses grid steps without changing the saved preference.

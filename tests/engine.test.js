@@ -1,4 +1,7 @@
 import { beforeEach, jest } from '@jest/globals';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import App from '../App';
+import { useLibrary } from '../src/store/useLibrary';
 import { DatabaseSync } from 'node:sqlite';
 import { Platform } from 'react-native';
 import { isRunningInExpoGo } from 'expo';
@@ -11,7 +14,8 @@ import { buildCatalog } from '../src/library/catalog';
 import { Playback } from '../src/audio/engine';
 
 // Contract tests inject native events and record commands. They cannot verify decoding or sound.
-jest.mock('expo', () => ({ isRunningInExpoGo: jest.fn() }));
+jest.mock('expo', () => ({ ...jest.requireActual('expo'), isRunningInExpoGo: jest.fn() }));
+jest.mock('../src/store/useLibrary', () => ({ useLibrary: jest.fn() }));
 jest.mock('expo-audio', () => ({
   createAudioPlaylist: jest.fn(), setAudioModeAsync: jest.fn(),
 }));
@@ -842,4 +846,209 @@ test('four minutes requires two minutes of movement, ignoring remote jumps and p
     emit(2400, 130);
     expect(db.recordPlay).toHaveBeenCalledTimes(1);
   } finally { engine.close(); jest.useRealTimers(); }
+});
+
+function transportFixture(loaded = true) {
+  const context = setup({}, loaded);
+  const tracks = ['d', 'b', 'a', 'c'].map(id => ({
+    id, title: id.toUpperCase(), artist: 'Test', album: 'Test', uri: 'file:///' + id,
+  }));
+  context.engine.setCatalog(buildCatalog(tracks));
+  return context;
+}
+
+test.each([1, -1])('skip %i starts at the live native item before its transition event arrives', direction => {
+  const { engine, instances } = transportFixture();
+  try {
+    engine.select(['a', 'b', 'c', 'd'], 'b');
+    const [list] = instances;
+    list.snapshot.playing = true;
+    list.event(list.currentStatus);
+    const stale = list.currentStatus;
+    list.currentIndex = 2; // Automatic transition or system command, JS callback still queued.
+    const delayed = list.currentStatus;
+    engine.skip(direction);
+    list.event(delayed);
+    list.event({ ...stale, didJustFinish: true });
+    expect(list.currentIndex).toBe(2 + direction);
+    expect(engine.state.current).toBe(direction === 1 ? 'd' : 'b');
+    expect(engine.nativeOrder[list.currentIndex]).toBe(engine.state.current);
+    expect(instances).toHaveLength(1);
+  } finally { engine.close(); }
+});
+
+test('cross-list selection recognizes a native skip even before the paused status arrives', () => {
+  const { engine, instances } = transportFixture();
+  try {
+    engine.select(['d', 'c', 'b'], 'd', false, 'playlist');
+    const [list] = instances;
+    list.currentIndex = 1;
+    list.snapshot.currentTime = 13;
+    engine.select(['a', 'b', 'c', 'd'], 'c');
+    expect(instances).toHaveLength(1);
+    expect(engine.state).toMatchObject({ order: ['d', 'c', 'b'], current: 'c', playing: false });
+    expect(engine.clock.position).toBe(13);
+    expect(list.play).toHaveBeenCalledTimes(1);
+  } finally { engine.close(); }
+});
+
+test.each([true, false])('a file disappearing before rescan does not consume Next (playing=%s)', playing => {
+  const { engine, instances } = transportFixture();
+  try {
+    const order = ['a', 'b', 'c', 'd'];
+    engine.select(order, 'b');
+    const [old] = instances;
+    old.event({ ...old.currentStatus, playing: true });
+    if (!playing) engine.toggle();
+    available.mockImplementation(track => track.id !== 'c');
+    engine.skip(1);
+    expect(engine.state).toMatchObject({ current: 'd', order, error: null });
+    const active = engine.native;
+    expect(engine.nativeOrder).toEqual(['a', 'b', 'd']);
+    expect(active.currentIndex).toBe(2);
+    expect(active.play).toHaveBeenCalledTimes(playing ? 1 : 0);
+    old.event({ ...old.currentStatus, didJustFinish: true });
+    expect(engine.state.current).toBe('d');
+    engine.skip(-1);
+    expect(engine.state.current).toBe('b');
+    available.mockReturnValue(true);
+    engine.skip(1);
+    expect(engine.state.current).toBe('c');
+    expect(engine.nativeOrder[engine.native.currentIndex]).toBe('c');
+  } finally {
+    available.mockReturnValue(true);
+    engine.close();
+  }
+});
+
+test('a missing tail cannot detach the playing item or send an invalid index', () => {
+  const { engine, instances } = transportFixture();
+  try {
+    engine.select(['a', 'b', 'c'], 'b');
+    const [list] = instances;
+    list.event({ ...list.currentStatus, playing: true, currentTime: 17 });
+    available.mockImplementation(track => track.id !== 'c');
+    engine.skip(1);
+    expect(engine.native).toBe(list);
+    expect(engine.state).toMatchObject({ current: 'b', playing: true, error: null });
+    expect(engine.clock.position).toBe(17);
+    engine.repeat();
+    engine.skip(1);
+    expect(engine.state.current).toBe('a');
+  } finally {
+    available.mockReturnValue(true);
+    engine.close();
+  }
+});
+
+test('rapid Next while loading preserves each request and ignores retired playlists', () => {
+  const { engine, instances } = transportFixture(false);
+  try {
+    engine.select(['a', 'b', 'c', 'd'], 'b');
+    engine.skip(1);
+    engine.skip(1);
+    const active = engine.native;
+    active.event({ ...active.currentStatus, isLoaded: true });
+    for (const old of instances.slice(0, -1)) {
+      old.event({ ...old.currentStatus, isLoaded: true, playing: true });
+      expect(old.play).not.toHaveBeenCalled();
+    }
+    expect(active.play).toHaveBeenCalledTimes(1);
+    expect(engine.nativeOrder[active.currentIndex]).toBe('d');
+    expect(engine.state.current).toBe('d');
+  } finally { engine.close(); }
+});
+
+test('All Songs and playlists dispatch wheel transport against the active collection across screens', async () => {
+  const { engine, instances, db } = transportFixture();
+  const lists = [{ id: 2, name: 'Mix', ids: ['b', 'd', 'a'] }];
+  const session = { settings: { welcomed: true, theme: 'Silver', haptics: false }, catalog: engine.catalog, engine, db, lists };
+  useLibrary.mockReturnValue({ session });
+  const button = name => screen.getByRole('button', { name });
+  const tap = name => fireEvent.press(button(name));
+  const wheel = name => fireEvent(button(name), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+  const next = () => wheel('Next track');
+  const previous = () => wheel('Previous track');
+  const back = () => wheel('Menu');
+  const at = (id, index) => {
+    expect(engine.state.current).toBe(id);
+    expect(engine.native.currentIndex).toBe(index);
+    expect(engine.native.sources[index].uri).toBe('file:///' + id);
+  };
+  try {
+    await render(<App />);
+    await tap('Music');
+    await tap('All Songs');
+    await tap('B');
+    at('b', 1);
+    expect(engine.state.order).toEqual(['a', 'b', 'c', 'd']);
+    await next();
+    at('c', 2);
+    await previous();
+    at('b', 1);
+    await back();
+    await next();
+    at('c', 2);
+    await previous();
+    at('b', 1);
+    await wheel('Play or pause');
+    await back();
+    await back();
+    await tap('Playlists');
+    await tap('Mix');
+    await tap('B');
+    expect(instances).toHaveLength(1);
+    await next();
+    at('c', 2);
+    expect(engine.native.play).toHaveBeenCalledTimes(5);
+    await back();
+    await tap('D');
+    at('d', 1);
+    expect(engine.state).toMatchObject({ order: ['b', 'd', 'a'], repeat: 'all' });
+    await back();
+    await next();
+    at('a', 2);
+    await previous();
+    at('d', 1);
+    await back();
+    await back();
+    await tap('Music');
+    await tap('All Songs');
+    await tap('D');
+    expect(instances).toHaveLength(2);
+    await next();
+    at('a', 2);
+    await back();
+    await tap('C');
+    at('c', 2);
+    expect(engine.state).toMatchObject({ order: ['a', 'b', 'c', 'd'], repeat: 'none' });
+  } finally { engine.close(); }
+});
+
+test('shuffle rebuild and repeated wrap skips exclude unreadable files without changing logical membership', () => {
+  const { engine } = transportFixture();
+  try {
+    const order = ['a', 'b', 'c', 'd'];
+    engine.select(order, 'a', false, 'playlist');
+    available.mockImplementation(track => !['b', 'c'].includes(track.id));
+    engine.skip(1);
+    expect(engine.state.current).toBe('d');
+    engine.shuffle();
+    expect(engine.state.original).toEqual(order);
+    expect(engine.nativeOrder).toEqual(['d', 'a']);
+    for (let i = 0; i < 30; i++) {
+      engine.skip(1);
+      expect(engine.state.current).toBe(i % 2 ? 'd' : 'a');
+      expect(engine.nativeOrder[engine.native.currentIndex]).toBe(engine.state.current);
+    }
+    engine.shuffle();
+    expect(engine.nativeOrder).toEqual(['a', 'd']);
+    available.mockReturnValue(true);
+    engine.skip(-1);
+    expect(engine.nativeOrder).toEqual(order);
+    expect(engine.state.current).toBe('c');
+  } finally {
+    available.mockReturnValue(true);
+    engine.close();
+  }
 });
