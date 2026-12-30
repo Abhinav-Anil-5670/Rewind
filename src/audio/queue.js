@@ -48,10 +48,18 @@ export function changeQueue(queue, id, action) {
   };
 }
 
-export function skipIndex(queue, direction) {
-  const size = queue.order.length;
-  const next = queue.order.indexOf(queue.current) + direction;
-  if (!size) return -1;
-  if (queue.repeat === 'all') return (next + size) % size;
-  return next < 0 || next >= size ? -1 : next;
+export function skipIndex({ order, current, repeat }, direction, playable = () => true) {
+  const start = order.indexOf(current);
+  if (start < 0) return -1;
+  let index = start;
+  // Visit each candidate at most once, including a one-song Repeat All wrap.
+  for (let i = 0; i < order.length; i++) {
+    index += direction;
+    if (index < 0 || index >= order.length) {
+      if (repeat !== 'all') break;
+      index = direction > 0 ? 0 : order.length - 1;
+    }
+    if (playable(order[index])) return index;
+  }
+  return -1;
 }

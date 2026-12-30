@@ -17,6 +17,7 @@ export class Playback {
   clock = { position: 0, duration: 0 };
   lastSaved = 0;
   native = null;
+  missing = new Set();
   foreground = true;
   getState = () => this.state;
   getClock = () => this.clock;
@@ -217,10 +218,20 @@ export class Playback {
     try {
       const { byId } = this.catalog;
       if (!available(byId.get(queue.current))) {
+        this.missing.add(queue.current);
         this.fail('File missing. Rescan the library, import again or skip.');
         return;
       }
-      this.nativeOrder = this.sleep.isolated ? [queue.current] : queue.order.filter(id => !byId.get(id).unavailable);
+      // Recheck only previously failed paths on rebuild, including shuffle.
+      // A transient provider failure never removes a saved queue entry.
+      for (const id of this.missing) {
+        const track = byId.get(id);
+        if (!track || track.unavailable || id === queue.current || available(track)) this.missing.delete(id);
+      }
+      this.nativeOrder = this.sleep.isolated ? [queue.current] : queue.order.filter(id =>
+        byId.has(id) && !byId.get(id).unavailable && !this.missing.has(id));
+      const index = this.nativeOrder.indexOf(queue.current);
+      if (index < 0) throw new Error('Invalid queue selection');
       const list = createAudioPlaylist({
         sources: this.nativeOrder.map(id => ({ uri: byId.get(id).uri })),
         updateInterval: 300, loop: this.sleep.value?.track ? 'none' : queue.repeat,
@@ -228,7 +239,6 @@ export class Playback {
       this.native = list;
       if (list.trackCount !== this.nativeOrder.length) throw new Error('Native queue mismatch');
       list.volume = queue.volume;
-      const index = this.nativeOrder.indexOf(queue.current);
       if (index > 0) list.skipTo(index);
       this.pending = { index, position, play };
       this.listener = list.addListener('playlistStatusUpdate', status => {
@@ -468,7 +478,17 @@ export class Playback {
     }
   }
 
+  syncTransition() {
+    // A native auto-advance or remote command can beat its JS status event.
+    // Only reconcile a changed item. A same-item snapshot can still be
+    // acknowledging an earlier play, pause or seek.
+    if (this.native && this.nativeOrder[this.native.currentIndex] !== this.state.current) {
+      this.refreshStatus();
+    }
+  }
+
   select(ids, current, shuffled = this.state.shuffled, source = 'library') {
+    this.syncTransition();
     // Reopening a song is navigation only, even from a different collection.
     if (current != null && current === this.state.current) return;
     if (source === 'queue') return this.load({ ...this.state, current }, true);
@@ -486,22 +506,36 @@ export class Playback {
   }
 
   skip(direction) {
-    const order = this.state.order.filter(id => !this.catalog.byId.get(id)?.unavailable || id === this.state.current);
-    const index = skipIndex({ ...this.state, order }, direction);
-    if (index < 0) {
+    this.syncTransition();
+    // A folder file can disappear after the last scan. Probe only the
+    // candidates we reach, before tearing down the audible playlist.
+    const target = skipIndex(this.state, direction, id => {
+      const track = this.catalog.byId.get(id);
+      if (!track || track.unavailable) return false;
+      if (available(track)) {
+        this.missing.delete(id);
+        return true;
+      }
+      this.missing.add(id);
+      return false;
+    });
+    if (target < 0) {
       if (direction < 0) this.seek(0);
       return;
     }
     const play = this.wantsPlayback();
-    const current = order[index];
+    const current = this.state.order[target];
     const list = this.native;
+    // The logical order retains unavailable IDs. Translate by identity,
+    // including when a previously missing file has become readable again.
+    const index = this.nativeOrder?.indexOf(current) ?? -1;
     // Reuse the native queue for ordinary skips. Replace a playlist with an
     // outstanding asynchronous seek so it cannot affect the next track.
-    if (!list || this.sleep.value?.track || this.seeking || this.pending || this.state.ended || current === this.state.current) {
+    if (!list || index < 0 || (this.missing.size && this.nativeOrder.some(id => this.missing.has(id))) ||
+        this.sleep.value?.track || this.seeking || this.pending || this.state.ended || current === this.state.current) {
       return this.load({ ...this.state, current }, play);
     }
     try {
-      if (!available(this.catalog.byId.get(current))) return this.load({ ...this.state, current }, play);
       this.listening.last = null;
       this.starting = false;
       clearTimeout(this.startTimeout);
