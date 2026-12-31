@@ -62,6 +62,9 @@
     if (id === 'release') {
       document.getElementById('version').textContent = value;
       const [major, minor] = value.replace(/^v/, '').split('.').map(Number);
+      const hasSnake = major > 1 || (major === 1 && minor >= 4);
+      document.getElementById('snake-status').textContent = hasSnake
+        ? 'Android · Available since v1.4.0' : 'Android · Preview for v1.4.0';
       const available = major > 1 || (major === 1 && minor >= 3);
       document.getElementById('widget-status').textContent = available
         ? 'Android · Available since v1.3.0' : 'Android · Coming in v1.3.0';

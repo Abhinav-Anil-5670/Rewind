@@ -44,9 +44,9 @@ The [official website](https://abhinav-anil-5670.github.io/Rewind/) is live. If 
 
 Keep `.nojekyll` in place. The canonical URL, social metadata, sitemap and error page assume the project path above. Only the domain root can supply a site-wide `robots.txt`. A push limited to `docs/**` and Markdown files is ignored by the Android release workflow. Changes to the root branding directory still trigger that workflow.
 
-## Widget availability
+## Widget and Snake availability
 
-Six WebP crops show the Android emulator with synthetic tracks and sample artwork. The widget label uses the same validated latest stable version as the header. Before v1.3.0 it says Coming, from v1.3.0 it says Available, and without trusted data it gives the minimum version as a preview. No deployment switch is needed. Follow the [promotion checklist](release-1.3.0.md) for manual copy updates.
+Widget and Snake screenshots come from Android emulators with synthetic libraries. The header and feature labels share the latest validated stable tag. Widgets require v1.3.0 and Snake requires v1.4.0. Without trusted release data the page shows minimum versions. After publication, allow the one-hour cache to expire or verify in a fresh browser profile.
 
 ## Content and data
 

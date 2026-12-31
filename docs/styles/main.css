@@ -303,3 +303,19 @@ footer p { margin-bottom: 14px }
   .widget-setup img { transition: transform .2s ease-out }
   .widget-setup a:hover img { transform: translateY(-4px) }
 }
+
+/* Press Play */
+.arcade { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 7% }
+.arcade .eyebrow, .arcade .text-link { color: #ffb181 }
+.arcade p:not(.eyebrow) { max-width: 48ch; margin-bottom: 1em }
+.arcade-players { display: grid; grid-template-columns: 1fr 1fr; gap: 6%; align-items: start }
+.arcade-players a:last-child { margin-top: 24% }
+.arcade-players img { width: 100%; height: auto; border-radius: 7% / 3.5% }
+.press-play { max-width: 65ch }
+@media (max-width: 900px) {
+  .arcade { grid-template-columns: 1fr; gap: 32px }
+  .arcade-players { width: min(100%, 480px); margin-inline: auto }
+}
+@media (max-width: 440px) {
+  .arcade h2 { font-size: 10.5vw }
+}
