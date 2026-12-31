@@ -2,24 +2,25 @@
 
 [Back to Rewind](README.md) · [Suggest a feature](https://github.com/Abhinav-Anil-5670/Rewind/issues/new/choose)
 
-Beyond the Wheel is in acceptance testing. Feedback from people who use the player can change the order of work. There are no promised dates.
+Feedback from people who use the player can change the order of work. There are no promised dates.
 
 ## Completed
 
-| Stable release | What shipped |
+| Version | Completed work |
 | --- | --- |
+| v1.4.0 — Press Play | [Snake](README.md#press-play--snake) with Smooth and Classic Grid movement, saved games and high scores. More reliable playback queues, rapid skips and recovery from missing tracks. |
+| [v1.3.0 — Beyond the Wheel](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.3.0) | Four [Android widgets](docs/widgets.md), individual themes and layout customization from Settings. |
 | [v1.2.1 — Brand Refresh](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.2.1) | New Rewind monogram, launcher icon, Android adaptive and monochrome icons and updated [public branding](assets/branding/README.md). The player interface stayed the same. |
 | [v1.2.0 — The Listening Experience](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.2.0) | Sleep Timer, Recently Played, Most Played and separate history controls. Playback starts and qualified plays are tracked independently. Lyrics gained clearer timing feedback and a simpler seek control. |
 | [v1.1.0 — Enhanced Classic Experience](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.1.0) | Hold center for Playback Options, including shuffle and repeat. Optional display touch, wheel-only setup and navigation, and interactive lyric browsing and seeking. |
 | [v1.0.0 — Initial Release](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.0.0) | Local music library, click wheel, metadata and artwork, Cover Flow, synchronized lyrics and background playback. |
 
-## In testing — v1.3.0 · Beyond the Wheel
+Check the [latest stable release](https://github.com/Abhinav-Anil-5670/Rewind/releases/latest) for download availability.
 
-All four [Android widgets](docs/widgets.md), independent themes, native customization and Settings management are implemented. Integration is complete. The signed upgrade and [physical-device checklist](docs/release-1.3.0.md) remain mandatory before stable promotion.
+## Planned
 
-## Planned — Nostalgia Update
-
-- Classic mini-games designed for wheel controls.
+- Pong and, subject to further development, Memory Match.
+- A master switch for game vibration, independent vibration settings for each game and optional feedback on directional turns in Snake.
 - Final application polish, including accessibility and layout refinements.
 - More visual themes alongside Silver, Midnight and Retro.
 

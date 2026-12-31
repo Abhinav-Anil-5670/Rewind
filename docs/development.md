@@ -94,13 +94,17 @@ The [playback engine](../src/audio/engine.js) owns the native playlist. Its chec
 
 The [lyrics service](../src/lyrics/service.js) checks a matching local cache, tries LRCLIB when enabled and connected, then falls back to embedded synchronized cues. Per-track timing adjustments are separate for each source. [Cue selection](../src/lyrics/timing.js) follows the playhead and reverses the offset when seeking.
 
-## Press Play · Android release candidate
+## Press Play · Android v1.4.0
 
-Version 1.4.0 in this checkout is a development checkpoint for physical testing. The stable download remains v1.3.0. **Games → Snake** is the only game. Center starts, pauses or resumes play. During play the four wheel buttons steer. Hold MENU to pause. With a track loaded, use Pause Music or Resume Music in the pause menu. **Settings → Games** adjusts feedback separately from the wheel.
+**Games → Snake** is the only game. Center starts, pauses or resumes play. During play the four wheel buttons steer. Hold MENU to pause. With a track loaded, use Pause Music or Resume Music in the pause menu. **Settings → Games** adjusts feedback separately from the wheel.
 
 The [game engine](../src/games/snake.js) and [round controller](../src/games/round.js) save six local records and one unfinished round in the existing SQLite state table (schema 8). Interrupted games return paused. The latest moves since the last checkpoint may be lost on abrupt termination.
 
 [GameSounds.kt](../modules/rewind-folder/android/src/main/java/app/rewind/folder/GameSounds.kt) synthesizes original start, apple and loss sounds plus level, record and victory accents as 22,050 Hz mono PCM pitch sweeps. Each apple has one 72 ms blip and one optional light haptic request. Milestone accents share the same sample. Android SoundPool loads temporary WAVs, then the generator removes them. No sampled music, extra player, service, permission or third-party dependency is required. Game sound is unavailable on iOS and Expo Go.
+
+### Local build receipts
+
+The v1.4.0 local build exported a signed APK, then stalled deleting its external workspace. The wrapper was still waiting for EAS to exit and could not write its receipt. For future local builds, set `EAS_LOCAL_BUILD_SKIP_CLEANUP=1` and use a fresh, private workspace. Record the exact source revision and build configuration. Verify the APK signature and signer, package, version, increasing version code, permissions and SHA-256 against the build record. Save the receipt before separately cleaning up only that build’s workspace. Keep signing material and receipts out of Git.
 
 ### Signed Android phone checklist
 

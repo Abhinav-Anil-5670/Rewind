@@ -57,9 +57,23 @@ Look for `Rewind.apk: OK` or compare the Windows hash with the first value in th
 
 </details>
 
+## Press Play · Snake
+
+**Android v1.4.0 or later** · Open **Games → Snake** and keep your album playing. Choose Classic walls or [Wrap](docs/screenshots/snake-retro.webp), pick Easy, Normal or Hard, and switch between Smooth and Classic Grid movement.
+
+<p align="center">
+  <a href="docs/screenshots/snake-menu.webp"><img width="31%" src="docs/screenshots/snake-menu.webp" alt="Retro Snake menu with a saved game, difficulty, mode and movement settings"></a>
+  <a href="docs/screenshots/snake-silver.webp"><img width="31%" src="docs/screenshots/snake-silver.webp" alt="Snake turning toward an apple on the Silver player, with four wheel arrows"></a>
+  <a href="docs/screenshots/snake-pause.webp"><img width="31%" src="docs/screenshots/snake-pause.webp" alt="Midnight pause menu with Resume and Pause Music controls"></a>
+</p>
+
+Tap the wheel’s four directions to steer up, right, down or left. Slide between them for continuous steering, or swipe the display with touchscreen controls enabled. Press center to pause and control the music. Resume a saved game later or beat your best score for each mode and difficulty.
+
+**Settings → Games** lets you adjust original retro sounds and haptics independently of the music wheel. Haptics mark apples and game over.
+
 ## Android Home-Screen Widgets
 
-**Coming in v1.3.0 — Beyond the Wheel.** These Android-only widgets are awaiting phone testing. The download above still follows the latest stable release.
+Available on Android since **v1.3.0 — Beyond the Wheel**.
 
 <p align="center">
   <img src="docs/screenshots/widget-pocket.webp" width="210" alt="Pocket iPod with a Retro wheel">
@@ -81,6 +95,8 @@ Long-press the Android home screen, choose **Widgets → Rewind** and drag a wid
 Rewind scans nested folders and picks up additions on a rescan. It groups albums by artist and title and recognizes byte-identical copies. Rewind reads MP3 and FLAC tags and artwork, plus embedded M4A covers. The scanner also recognizes AAC and WAV. Playback support depends on the device’s decoder.
 
 Search for a song, flip through **Cover Flow**, or hold center on a track to add it to Favorites, build a playlist or play it next. New playlists loop by default. Opening the current song takes you back to playback without restarting it.
+
+**Playback in v1.4.0.** Rewind checks the native player’s position in the queue before acting on a selection or skip. This keeps JavaScript in sync during rapid Next and Previous presses and lets you skip past unavailable files.
 
 <p align="center">
   <a href="docs/screenshots/main-menu.webp"><img width="31%" src="docs/screenshots/main-menu.webp" alt="Main Menu with Music selected and an album sleeve beside it"></a>
@@ -131,13 +147,13 @@ In **Settings → Listening History**, clear recent tracks, reset counts or clea
 
 </details>
 
-The widget images are Android emulator captures of the v1.3.0 candidate. The other screenshots and demo come from the [v1.2.0 Android release](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.2.0) running on an emulator with fictional tracks, original artwork and sample lyrics.
+Snake and widget screenshots come from Android emulator sessions with v1.4.0 and v1.3.0 respectively. The other screenshots and demo come from the [v1.2.0 Android release](https://github.com/Abhinav-Anil-5670/Rewind/releases/tag/v1.2.0) running on an emulator with fictional tracks, original artwork and sample lyrics.
 
 ## Privacy and device support
 
 Your library, preferences and listening history stay on your device. Rewind doesn’t require cloud storage. Cached and embedded synchronized lyrics work offline. When you open Lyrics while online, Rewind can look up an uncached song before checking embedded lyrics. It sends the title, artist, album and rounded duration to [LRCLIB](https://lrclib.net/docs). A missing title tag can expose a filename-derived title. Audio and artwork stay local.
 
-**Android permissions.** Choose the files or folder Rewind can access through the system picker. The v1.2.1 APK requests neither microphone access nor broad storage access. It declares permissions for network connectivity, audio settings, vibration, wake locks and foreground media playback. It also declares permission to appear over other apps. You don’t need to grant overlay access to use Rewind. The v1.3.0 candidate removes that declaration.
+**Android permissions.** Choose the files or folder Rewind can access through the system picker. Since v1.3.0, Rewind requests no microphone, broad storage or overlay access. It declares permissions for network connectivity, audio settings, vibration, wake locks and foreground media playback.
 
 Android is the primary tested platform. Wheel clicks depend on system sound settings and the manufacturer. Sparse playback updates or background suspension can cause undercounting or delay timer expiry. Background and locked-screen sleep timers still need testing on a wider range of devices. Physical iOS support remains unverified.
 
